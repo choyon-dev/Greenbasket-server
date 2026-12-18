@@ -1,5 +1,6 @@
 import type { Request } from 'express';
 import { z } from 'zod';
+import { createSlug } from '../text/slug.js';
 
 const MAX_PAGE_SIZE = 48;
 const MAX_AMOUNT = 100_000_000;
@@ -20,6 +21,11 @@ export const slugSchema = z
     /^[\p{Ll}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lo}\p{M}\p{N}]+)*$/u,
     'Use lowercase letters, numbers and single hyphens.',
   );
+
+/** Creates a slug from a name. A name without letters or numbers is a validation error. */
+export function generateSlug(name: string): string {
+  return z.object({ slug: slugSchema }).parse({ slug: createSlug(name) }).slug;
+}
 
 /** Spread into the query schema of every list route. */
 export const paginationFields = {

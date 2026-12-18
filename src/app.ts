@@ -8,6 +8,7 @@ import type { Logger } from './config/logger.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createAuthenticate } from './modules/auth/authenticate.js';
 import type { IdentityProvider } from './modules/auth/identity-provider.js';
+import { createCategoriesRouter } from './modules/categories/category.routes.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
 import { createSettingsRouter } from './modules/settings/settings.routes.js';
 import { createProfileRouter } from './modules/users/user.routes.js';
@@ -41,6 +42,7 @@ export function createApp({ config, logger, identityProvider }: AppDependencies)
   app.use('/api/auth', createAuthRouter(identityProvider));
   app.use('/api/me', createProfileRouter(authenticate));
   app.use('/api/settings', createSettingsRouter());
+  app.use('/api/categories', createCategoriesRouter());
   app.use('/api/admin', createAdminRouter(authenticate));
 
   app.use(handleUnknownRoute);

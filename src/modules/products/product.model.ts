@@ -1,0 +1,61 @@
+import type { Types } from 'mongoose';
+import { model, Schema, type HydratedDocument } from 'mongoose';
+
+export interface ProductImage {
+  url: string;
+  alt: string;
+}
+
+export interface Product {
+  name: string;
+  slug: string;
+  description: string;
+  categoryId: Types.ObjectId;
+  images: ProductImage[];
+  sku: string | null;
+  unit: string;
+  /** Prices are whole paisa. */
+  regularPrice: number;
+  sellingPrice: number;
+  /** Changed only through the inventory service, never by editing the product. */
+  stock: number;
+  lowStockThreshold: number;
+  isPublished: boolean;
+  isActive: boolean;
+  archivedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type ProductDocument = HydratedDocument<Product>;
+
+const productSchema = new Schema<Product>(
+  {
+    name: { type: String, required: true, trim: true },
+    slug: { type: String, required: true, unique: true },
+    description: { type: String, required: true, trim: true },
+    categoryId: { type: Schema.Types.ObjectId, ref: 'Category', required: true },
+    images: { type: [{ _id: false, url: String, alt: String }], default: [] },
+    sku: { type: String, default: null },
+    unit: { type: String, required: true, trim: true },
+    regularPrice: { type: Number, required: true, min: 1 },
+    sellingPrice: { type: Number, required: true, min: 1 },
+    stock: { type: Number, default: 0, min: 0 },
+    lowStockThreshold: { type: Number, required: true, min: 0 },
+    isPublished: { type: Boolean, default: false },
+    isActive: { type: Boolean, default: true },
+    archivedAt: { type: Date, default: null },
+  },
+  // Two simultaneous edits could each be valid but break the price rule together.
+  { timestamps: true, optimisticConcurrency: true },
+);
+
+productSchema.index(
+  { sku: 1 },
+  { unique: true, partialFilterExpression: { sku: { $type: 'string' } } },
+);
+productSchema.index({ categoryId: 1, createdAt: -1 });
+productSchema.index({ sellingPrice: 1 });
+productSchema.index({ createdAt: -1 });
+
+export const ProductModel = model<Product>('Product', productSchema);
