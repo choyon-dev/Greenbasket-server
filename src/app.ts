@@ -1,0 +1,46 @@
+import cors from 'cors';
+import express, { type Express } from 'express';
+import helmet from 'helmet';
+import { pinoHttp } from 'pino-http';
+import type { Env } from './config/env.js';
+import type { Logger } from './config/logger.js';
+import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createAuthenticate } from './modules/auth/authenticate.js';
+import type { IdentityProvider } from './modules/auth/identity-provider.js';
+import { createHealthRouter } from './modules/health/health.routes.js';
+import { createProfileRouter } from './modules/users/user.routes.js';
+import { handleError, handleUnknownRoute } from './shared/middleware/error-handler.js';
+import { createRateLimiter } from './shared/middleware/rate-limit.js';
+
+export interface AppDependencies {
+  config: Pick<Env, 'CLIENT_URL' | 'TRUST_PROXY_HOPS'>;
+  logger: Logger;
+  identityProvider: IdentityProvider;
+}
+
+/** Builds the HTTP app without opening a port or a connection, so tests can create their own. */
+export function createApp({ config, logger, identityProvider }: AppDependencies): Express {
+  const app = express();
+  const authenticate = createAuthenticate(identityProvider);
+
+  // Needed for correct client IPs, which the rate limiters depend on.
+  app.set('trust proxy', config.TRUST_PROXY_HOPS);
+
+  app.use(pinoHttp({ logger }));
+  app.use(helmet());
+  app.use(cors({ origin: config.CLIENT_URL }));
+
+  // Before the rate limiter, so uptime checks are never blocked.
+  app.use('/api/health', createHealthRouter());
+
+  app.use('/api', createRateLimiter({ windowMinutes: 15, limit: 600 }));
+  app.use(express.json({ limit: '100kb' }));
+
+  app.use('/api/auth', createAuthRouter(identityProvider));
+  app.use('/api/me', createProfileRouter(authenticate));
+
+  app.use(handleUnknownRoute);
+  app.use(handleError);
+
+  return app;
+}
