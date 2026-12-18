@@ -1,9 +1,10 @@
-import type { QueryFilter } from 'mongoose';
+import mongoose, { type QueryFilter, type Types } from 'mongoose';
 import { AppError, notFound } from '../../shared/errors/app-error.js';
 import { getSkip, type Page } from '../../shared/http/pagination.js';
 import { createSearchFilter } from '../../shared/text/search.js';
 import { generateSlug } from '../../shared/validation/common-schemas.js';
 import { CategoryModel } from '../categories/category.model.js';
+import { changeStock } from '../inventory/inventory.service.js';
 import { getSettings } from '../settings/settings.service.js';
 import type { StockStatus } from './product.mapper.js';
 import { ProductModel, type Product, type ProductDocument } from './product.model.js';
@@ -67,14 +68,27 @@ export async function getProductForAdmin(id: string): Promise<ProductDocument> {
   return product;
 }
 
-export async function createProduct(input: CreateProductInput): Promise<ProductDocument> {
+/** `actorId` is null when a script creates the product. */
+export async function createProduct(
+  { stock, ...input }: CreateProductInput,
+  actorId: Types.ObjectId | null,
+): Promise<ProductDocument> {
   assertValidPrices(input);
   await assertCategoryExists(input.categoryId);
 
-  return ProductModel.create({
+  const product = {
     ...input,
     slug: input.slug ?? generateSlug(`${input.name} ${input.unit}`),
     lowStockThreshold: input.lowStockThreshold ?? (await getSettings()).defaultLowStockThreshold,
+  };
+
+  return mongoose.connection.transaction(async (session) => {
+    const created = await new ProductModel(product).save({ session });
+    if (stock === 0) return created;
+    return changeStock(
+      { productId: created._id, change: stock, reason: 'initial', actorId },
+      session,
+    );
   });
 }
 

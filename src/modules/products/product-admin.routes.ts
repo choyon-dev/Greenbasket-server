@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { sendData, sendPage } from '../../shared/http/responses.js';
 import { parseIdParam } from '../../shared/validation/common-schemas.js';
+import { getCurrentUser } from '../auth/authenticate.js';
 import {
   archiveProduct,
   createProduct,
@@ -26,7 +27,8 @@ export function createAdminProductsRouter(): Router {
 
   router.post('/', async (req, res) => {
     const input = createProductSchema.parse(req.body);
-    sendData(res, toAdminProduct(await createProduct(input)), 201);
+    const product = await createProduct(input, getCurrentUser(req)._id);
+    sendData(res, toAdminProduct(product), 201);
   });
 
   router.get('/:id', async (req, res) => {
