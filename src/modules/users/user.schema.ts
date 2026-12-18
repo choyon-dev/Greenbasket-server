@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { imageUrlSchema } from '../../shared/validation/common-schemas.js';
 
 export const nameSchema = z.string().trim().min(2, 'Enter at least 2 characters.').max(80);
 
-const phoneSchema = z
+export const phoneSchema = z
   .string()
   .trim()
   .regex(/^(?:\+?88)?01[3-9]\d{8}$/, 'Enter a valid Bangladeshi mobile number.');
@@ -18,7 +19,7 @@ export const updateProfileSchema = z
   .strictObject({
     name: nameSchema,
     phone: phoneSchema,
-    photoUrl: z.url({ protocol: /^https$/, error: 'Enter a valid https image URL.' }).max(500),
+    photoUrl: imageUrlSchema,
     address: addressSchema,
   })
   .partial()

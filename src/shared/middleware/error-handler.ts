@@ -1,7 +1,8 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
+import { Error as MongooseError } from 'mongoose';
 import { ZodError } from 'zod';
-import { AppError, notFound } from '../errors/app-error.js';
-import { isDuplicateKeyError } from '../errors/mongo-errors.js';
+import { AppError, conflict, notFound } from '../errors/app-error.js';
+import { getDuplicateFields, isDuplicateKeyError } from '../errors/mongo-errors.js';
 import { sendError } from '../http/responses.js';
 
 export const handleUnknownRoute: RequestHandler = () => {
@@ -27,7 +28,15 @@ function toAppError(error: unknown): AppError | undefined {
   }
 
   if (isDuplicateKeyError(error)) {
-    return new AppError(409, 'CONFLICT', 'A record with the same unique value already exists.');
+    const details = getDuplicateFields(error).map((field) => ({
+      field,
+      message: 'This value is already in use.',
+    }));
+    return new AppError(409, 'CONFLICT', 'A record with the same value already exists.', details);
+  }
+
+  if (error instanceof MongooseError.VersionError) {
+    return conflict('This record was changed by someone else. Reload it and try again.');
   }
 
   const status = getClientErrorStatus(error);
