@@ -11,6 +11,7 @@ import type { IdentityProvider } from './modules/auth/identity-provider.js';
 import { createCategoriesRouter } from './modules/categories/category.routes.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
 import { createSettingsRouter } from './modules/settings/settings.routes.js';
+import type { ImageStorage } from './modules/uploads/image-storage.js';
 import { createProfileRouter } from './modules/users/user.routes.js';
 import { handleError, handleUnknownRoute } from './shared/middleware/error-handler.js';
 import { createRateLimiter } from './shared/middleware/rate-limit.js';
@@ -19,10 +20,17 @@ export interface AppDependencies {
   config: Pick<Env, 'CLIENT_URL' | 'TRUST_PROXY_HOPS'>;
   logger: Logger;
   identityProvider: IdentityProvider;
+  /** Null when uploads are not configured. */
+  imageStorage: ImageStorage | null;
 }
 
 /** Builds the HTTP app without opening a port or a connection, so tests can create their own. */
-export function createApp({ config, logger, identityProvider }: AppDependencies): Express {
+export function createApp({
+  config,
+  logger,
+  identityProvider,
+  imageStorage,
+}: AppDependencies): Express {
   const app = express();
   const authenticate = createAuthenticate(identityProvider);
 
@@ -43,7 +51,7 @@ export function createApp({ config, logger, identityProvider }: AppDependencies)
   app.use('/api/me', createProfileRouter(authenticate));
   app.use('/api/settings', createSettingsRouter());
   app.use('/api/categories', createCategoriesRouter());
-  app.use('/api/admin', createAdminRouter(authenticate));
+  app.use('/api/admin', createAdminRouter({ authenticate, imageStorage }));
 
   app.use(handleUnknownRoute);
   app.use(handleError);

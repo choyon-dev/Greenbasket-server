@@ -4,15 +4,23 @@ import { createAdminCategoriesRouter } from './modules/categories/category.route
 import { createAdminInventoryRouter } from './modules/inventory/inventory.routes.js';
 import { createAdminProductsRouter } from './modules/products/product-admin.routes.js';
 import { createAdminSettingsRouter } from './modules/settings/settings.routes.js';
+import type { ImageStorage } from './modules/uploads/image-storage.js';
+import { createUploadsRouter } from './modules/uploads/uploads.routes.js';
+
+interface AdminRouterOptions {
+  authenticate: RequestHandler;
+  imageStorage: ImageStorage | null;
+}
 
 /** Every administrator route is mounted here, behind one identity and role check. */
-export function createAdminRouter(authenticate: RequestHandler): Router {
+export function createAdminRouter({ authenticate, imageStorage }: AdminRouterOptions): Router {
   const router = Router();
 
   router.use(authenticate, requireRole('admin'));
   router.use('/categories', createAdminCategoriesRouter());
   router.use('/products', createAdminProductsRouter(), createAdminInventoryRouter());
   router.use('/settings', createAdminSettingsRouter());
+  router.use('/uploads', createUploadsRouter(imageStorage));
 
   return router;
 }

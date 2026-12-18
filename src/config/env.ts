@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
+const cloudinarySchema = z.object({
+  CLOUDINARY_CLOUD_NAME: z.string(),
+  CLOUDINARY_API_KEY: z.string(),
+  CLOUDINARY_API_SECRET: z.string(),
+});
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(5000),
@@ -16,18 +22,32 @@ const envSchema = z.object({
     .transform((value) => value.replaceAll('\\n', '\n')),
 });
 
-export type Env = z.infer<typeof envSchema>;
+export type CloudinaryConfig = z.infer<typeof cloudinarySchema>;
+
+export type Env = z.infer<typeof envSchema> & {
+  /** Undefined when the feature is not configured. */
+  cloudinary?: CloudinaryConfig;
+};
+
+/** An optional service is either fully configured or not configured at all. */
+function parseOptionalGroup<Schema extends z.ZodObject>(schema: Schema, source: NodeJS.ProcessEnv) {
+  const isConfigured = Object.keys(schema.shape).some((name) => source[name] !== undefined);
+  return (isConfigured ? schema : schema.optional()).safeParse(isConfigured ? source : undefined);
+}
 
 /** Reads and validates configuration. Error messages name the variables but never print values. */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const result = envSchema.safeParse(source);
+  // A copied .env.example contains empty values. They mean "not set".
+  const values = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ''));
 
-  if (!result.success) {
-    const problems = result.error.issues.map(
-      (issue) => `  ${issue.path.join('.')}: ${issue.message}`,
-    );
+  const env = envSchema.safeParse(values);
+  const cloudinary = parseOptionalGroup(cloudinarySchema, values);
+
+  if (!env.success || !cloudinary.success) {
+    const issues = [env, cloudinary].flatMap((result) => result.error?.issues ?? []);
+    const problems = issues.map((issue) => `  ${issue.path.join('.')}: ${issue.message}`);
     throw new Error(`Invalid environment variables:\n${problems.join('\n')}`);
   }
 
-  return result.data;
+  return { ...env.data, cloudinary: cloudinary.data };
 }
