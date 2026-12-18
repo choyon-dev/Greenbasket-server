@@ -1,0 +1,67 @@
+import { z } from 'zod';
+import {
+  amountSchema,
+  booleanQuerySchema,
+  imageUrlSchema,
+  objectIdSchema,
+  paginationFields,
+  slugSchema,
+} from '../../shared/validation/common-schemas.js';
+
+const priceSchema = amountSchema.min(1, 'The price must be greater than zero.');
+const quantitySchema = z.int().min(0).max(100_000);
+
+const fields = {
+  name: z.string().trim().min(2).max(120),
+  description: z.string().trim().min(1).max(5000),
+  categoryId: objectIdSchema,
+  images: z
+    .array(z.strictObject({ url: imageUrlSchema, alt: z.string().trim().max(150) }))
+    .max(6)
+    .optional(),
+  sku: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z\d][A-Z\d_-]{1,39}$/, 'Use 2 to 40 letters, numbers, hyphens or underscores.')
+    .nullable()
+    .optional(),
+  unit: z.string().trim().min(1).max(40),
+  regularPrice: priceSchema,
+  sellingPrice: priceSchema,
+  isPublished: z.boolean().optional(),
+  isActive: z.boolean().optional(),
+};
+
+export const createProductSchema = z.strictObject({
+  ...fields,
+  /** Created from the name and unit when it is not sent. */
+  slug: slugSchema.optional(),
+  stock: quantitySchema.default(0),
+  /** Taken from the store settings when it is not sent. */
+  lowStockThreshold: quantitySchema.optional(),
+});
+
+/** Stock is missing on purpose: it changes only through a recorded adjustment. */
+export const updateProductSchema = z
+  .strictObject({
+    ...fields,
+    slug: slugSchema,
+    lowStockThreshold: quantitySchema,
+    /** Brings an archived product back. */
+    isArchived: z.literal(false),
+  })
+  .partial()
+  .refine((input) => Object.keys(input).length > 0, 'Send at least one field to update.');
+
+export const adminProductQuerySchema = z.object({
+  ...paginationFields,
+  search: z.string().trim().max(100).default(''),
+  categoryId: objectIdSchema.optional(),
+  stockStatus: z.enum(['in_stock', 'low_stock', 'out_of_stock']).optional(),
+  isArchived: booleanQuerySchema.default(false),
+});
+
+export type CreateProductInput = z.infer<typeof createProductSchema>;
+export type UpdateProductInput = z.infer<typeof updateProductSchema>;
+export type AdminProductQuery = z.infer<typeof adminProductQuerySchema>;
