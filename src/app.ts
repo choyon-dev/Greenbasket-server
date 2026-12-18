@@ -2,12 +2,14 @@ import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
+import { createAdminRouter } from './admin-router.js';
 import type { Env } from './config/env.js';
 import type { Logger } from './config/logger.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createAuthenticate } from './modules/auth/authenticate.js';
 import type { IdentityProvider } from './modules/auth/identity-provider.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
+import { createSettingsRouter } from './modules/settings/settings.routes.js';
 import { createProfileRouter } from './modules/users/user.routes.js';
 import { handleError, handleUnknownRoute } from './shared/middleware/error-handler.js';
 import { createRateLimiter } from './shared/middleware/rate-limit.js';
@@ -38,6 +40,8 @@ export function createApp({ config, logger, identityProvider }: AppDependencies)
 
   app.use('/api/auth', createAuthRouter(identityProvider));
   app.use('/api/me', createProfileRouter(authenticate));
+  app.use('/api/settings', createSettingsRouter());
+  app.use('/api/admin', createAdminRouter(authenticate));
 
   app.use(handleUnknownRoute);
   app.use(handleError);

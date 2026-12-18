@@ -1,0 +1,48 @@
+import { model, Schema, type HydratedDocument } from 'mongoose';
+
+/** The single store has a single settings document. */
+export const SETTINGS_ID = 'store';
+
+export interface StoreSettings {
+  _id: typeof SETTINGS_ID;
+  storeName: string;
+  logoUrl: string | null;
+  contact: { email: string | null; phone: string | null; address: string | null };
+  businessHours: string | null;
+  supportInfo: string | null;
+  socialLinks: { label: string; url: string }[];
+  /** Amounts are whole paisa. */
+  deliveryCharge: number;
+  freeDeliveryThreshold: number | null;
+  deliveryAreas: string[];
+  deliveryNote: string | null;
+  defaultLowStockThreshold: number;
+  currency: 'BDT';
+}
+
+export type SettingsDocument = HydratedDocument<StoreSettings>;
+
+const settingsSchema = new Schema<StoreSettings>(
+  {
+    _id: { type: String, default: SETTINGS_ID },
+    storeName: { type: String, default: 'GreenBasket' },
+    logoUrl: { type: String, default: null },
+    contact: {
+      email: { type: String, default: null },
+      phone: { type: String, default: null },
+      address: { type: String, default: null },
+    },
+    businessHours: { type: String, default: null },
+    supportInfo: { type: String, default: null },
+    socialLinks: { type: [{ _id: false, label: String, url: String }], default: [] },
+    deliveryCharge: { type: Number, default: 60_00, min: 0 },
+    freeDeliveryThreshold: { type: Number, default: null, min: 0 },
+    deliveryAreas: { type: [String], default: [] },
+    deliveryNote: { type: String, default: null },
+    defaultLowStockThreshold: { type: Number, default: 5, min: 0 },
+    currency: { type: String, enum: ['BDT'], default: 'BDT' },
+  },
+  { timestamps: true },
+);
+
+export const SettingsModel = model<StoreSettings>('StoreSettings', settingsSchema, 'storeSettings');
