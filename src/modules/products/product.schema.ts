@@ -65,3 +65,26 @@ export const adminProductQuerySchema = z.object({
 export type CreateProductInput = z.infer<typeof createProductSchema>;
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;
 export type AdminProductQuery = z.infer<typeof adminProductQuerySchema>;
+
+export const productQuerySchema = z
+  .object({
+    ...paginationFields,
+    search: z.string().trim().max(100).default(''),
+    /** Category slug. */
+    category: z.string().max(120).optional(),
+    minPrice: z.coerce.number().pipe(amountSchema).optional(),
+    maxPrice: z.coerce.number().pipe(amountSchema).optional(),
+    /** Only `true` filters; `false` means no restriction. */
+    inStock: booleanQuerySchema.default(false),
+    discounted: booleanQuerySchema.default(false),
+    sort: z.enum(['newest', 'price_asc', 'price_desc']).default('newest'),
+  })
+  .refine(
+    ({ minPrice, maxPrice }) =>
+      minPrice === undefined || maxPrice === undefined || minPrice <= maxPrice,
+    { path: ['minPrice'], message: 'The minimum price cannot be above the maximum price.' },
+  );
+
+export const productParamsSchema = z.object({ slugOrId: z.string().min(1).max(120) });
+
+export type ProductQuery = z.infer<typeof productQuerySchema>;

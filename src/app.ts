@@ -10,6 +10,7 @@ import { createAuthenticate } from './modules/auth/authenticate.js';
 import type { IdentityProvider } from './modules/auth/identity-provider.js';
 import { createCategoriesRouter } from './modules/categories/category.routes.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
+import { createCatalogueRouter } from './modules/products/catalogue.routes.js';
 import { createSettingsRouter } from './modules/settings/settings.routes.js';
 import type { ImageStorage } from './modules/uploads/image-storage.js';
 import { createProfileRouter } from './modules/users/user.routes.js';
@@ -51,6 +52,7 @@ export function createApp({
   app.use('/api/me', createProfileRouter(authenticate));
   app.use('/api/settings', createSettingsRouter());
   app.use('/api/categories', createCategoriesRouter());
+  app.use('/api/products', createCatalogueRouter());
   app.use('/api/admin', createAdminRouter({ authenticate, imageStorage }));
 
   app.use(handleUnknownRoute);
