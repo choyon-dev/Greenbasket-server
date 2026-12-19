@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
-import { AppError, conflict } from '../../shared/errors/app-error.js';
+import { AppError, conflict, invalidField } from '../../shared/errors/app-error.js';
+import { normalizeName } from '../../shared/text/normalize.js';
 import { CartModel } from '../cart/cart.model.js';
 import { changeStock } from '../inventory/inventory.service.js';
 import type { PaymentGateway } from '../payments/payment-gateway.js';
@@ -13,6 +14,14 @@ import type { PlaceOrderInput } from './order.schema.js';
 
 /** How long an unpaid online order keeps its stock and accepts new payment attempts. */
 const PAYMENT_WINDOW_MS = 30 * 60_000;
+
+/** The store's own spelling of the area. A store without a list delivers everywhere. */
+function findDeliveryArea(area: string, deliveryAreas: string[]): string {
+  if (deliveryAreas.length === 0) return area;
+  const known = deliveryAreas.find((name) => normalizeName(name) === normalizeName(area));
+  if (!known) throw invalidField('delivery.area', `We do not deliver to ${area} yet.`);
+  return known;
+}
 
 interface PlacedOrder {
   order: OrderDocument;
@@ -45,6 +54,7 @@ export async function placeOrder(
     );
     if (existing) return { order: existing, isNew: false };
 
+    const area = findDeliveryArea(input.delivery.area, settings.deliveryAreas);
     const { lines, totals } = await prepareCheckout(customer._id, settings, session);
     if (totals.grandTotal !== input.expectedTotal) {
       throw conflict('The total has changed. Please review your order again.', 'QUOTE_CHANGED');
@@ -77,7 +87,7 @@ export async function placeOrder(
         quantity,
         lineTotal: product.sellingPrice * quantity,
       })),
-      delivery: input.delivery,
+      delivery: { ...input.delivery, area },
       ...totals,
       status: 'pending',
       statusHistory: [{ status: 'pending', changedBy: customer._id, changedAt: now }],
