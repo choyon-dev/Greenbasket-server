@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { paginationFields } from '../../shared/validation/common-schemas.js';
 import { addressSchema, nameSchema, phoneSchema } from '../users/user.schema.js';
+import { ORDER_STATUSES } from './order-status.js';
 
 export const placeOrderSchema = z.strictObject({
   delivery: addressSchema.extend({
@@ -21,5 +23,10 @@ export const placeOrderSchema = z.strictObject({
 export const placeOrderHeadersSchema = z
   .object({ 'idempotency-key': z.uuid('Send a UUID in the Idempotency-Key header.') })
   .transform((headers) => ({ idempotencyKey: headers['idempotency-key'] }));
+
+export const customerOrderQuerySchema = z.object({
+  ...paginationFields,
+  status: z.enum(ORDER_STATUSES).optional(),
+});
 
 export type PlaceOrderInput = z.infer<typeof placeOrderSchema>;
