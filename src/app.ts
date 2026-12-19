@@ -11,6 +11,7 @@ import type { IdentityProvider } from './modules/auth/identity-provider.js';
 import { createCartRouter } from './modules/cart/cart.routes.js';
 import { createCategoriesRouter } from './modules/categories/category.routes.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
+import { createOrdersRouter } from './modules/orders/order.routes.js';
 import { createCatalogueRouter } from './modules/products/catalogue.routes.js';
 import { createSettingsRouter } from './modules/settings/settings.routes.js';
 import type { ImageStorage } from './modules/uploads/image-storage.js';
@@ -55,6 +56,7 @@ export function createApp({
   app.use('/api/categories', createCategoriesRouter());
   app.use('/api/products', createCatalogueRouter());
   app.use('/api/cart', createCartRouter(authenticate));
+  app.use('/api/orders', createOrdersRouter(authenticate));
   app.use('/api/admin', createAdminRouter({ authenticate, imageStorage }));
 
   app.use(handleUnknownRoute);

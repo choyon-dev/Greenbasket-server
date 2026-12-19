@@ -1,4 +1,5 @@
-import { rateLimit, type RateLimitRequestHandler } from 'express-rate-limit';
+import type { Request } from 'express';
+import { ipKeyGenerator, rateLimit, type RateLimitRequestHandler } from 'express-rate-limit';
 import { sendError } from '../http/responses.js';
 
 interface RateLimitOptions {
@@ -6,7 +7,15 @@ interface RateLimitOptions {
   limit: number;
 }
 
-/** Counts requests per client IP. Each call returns an independent counter. */
+/** People behind one shared address must not use up each other's limit once they sign in. */
+function getClientKey(req: Request): string {
+  return req.user ? `user:${req.user.id}` : `ip:${ipKeyGenerator(req.ip ?? '')}`;
+}
+
+/**
+ * Counts requests per user when mounted after `authenticate`, otherwise per IP address.
+ * Each call returns an independent counter.
+ */
 export function createRateLimiter({
   windowMinutes,
   limit,
@@ -14,6 +23,7 @@ export function createRateLimiter({
   return rateLimit({
     windowMs: windowMinutes * 60_000,
     limit,
+    keyGenerator: getClientKey,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     handler: (_req, res) => {
