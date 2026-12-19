@@ -1,5 +1,5 @@
 import { v2 as cloudinary } from 'cloudinary';
-import type { CloudinaryConfig } from '../../config/env.js';
+import type { CloudinaryConfig } from '../../config/integration-schemas.js';
 import type { ImageStorage } from '../../modules/uploads/image-storage.js';
 
 const UPLOAD_TIMEOUT_MS = 30_000;

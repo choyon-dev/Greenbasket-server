@@ -1,5 +1,5 @@
 import Stripe from 'stripe';
-import type { StripeConfig } from '../../config/env.js';
+import type { StripeConfig } from '../../config/integration-schemas.js';
 import type {
   PaymentGateway,
   RefundResult,

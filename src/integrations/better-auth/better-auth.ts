@@ -20,7 +20,7 @@ interface BetterAuthOptions {
   client: MongoClient;
   logger: Logger;
   /** Null when no email can be sent. Password reset and email changes are then unavailable. */
-  emailSender: EmailSender | null;
+  getEmailSender: () => Promise<EmailSender | null>;
   /** Read for every email, because the administrator can change it. */
   getStoreName: () => Promise<string>;
 }
@@ -32,28 +32,32 @@ const NEW_PASSWORD_FIELDS: Record<string, string> = {
   '/change-password': 'newPassword',
 };
 
-/** Better Auth checks only the length of a password. This adds our other rules. */
-const validateInput = createAuthMiddleware((ctx) => {
-  const body = (ctx.body ?? {}) as Record<string, unknown>;
-  const passwordField = NEW_PASSWORD_FIELDS[ctx.path];
+/** Without an email service, these routes would pretend that an email is on its way. */
+const EMAIL_ROUTES = new Set([
+  '/request-password-reset',
+  '/change-email',
+  '/send-verification-email',
+]);
 
+function assertValidInput(path: string, body: Record<string, unknown>): void {
+  const passwordField = NEW_PASSWORD_FIELDS[path];
   if (passwordField) {
+    // Better Auth checks only the length of a password. This adds our other rules.
     const password = passwordSchema.safeParse(body[passwordField]);
     if (!password.success) {
       const message = password.error.issues[0]?.message ?? 'Choose another password.';
       throw new APIError('BAD_REQUEST', { code: 'WEAK_PASSWORD', message });
     }
   }
-  if (ctx.path === '/sign-up/email' && !nameSchema.safeParse(body.name).success) {
+  if (path === '/sign-up/email' && !nameSchema.safeParse(body.name).success) {
     throw new APIError('BAD_REQUEST', {
       code: 'INVALID_NAME',
       message: 'Enter a name with 2 to 80 characters.',
     });
   }
-  return Promise.resolve();
-});
+}
 
-function createAuth({ config, client, logger, emailSender, getStoreName }: BetterAuthOptions) {
+function createAuth({ config, client, logger, getEmailSender, getStoreName }: BetterAuthOptions) {
   /**
    * Does not wait for the email service. Otherwise the response time would reveal whether an
    * account exists, and a failure would break the request.
@@ -63,7 +67,7 @@ function createAuth({ config, client, logger, emailSender, getStoreName }: Bette
     createContent: (storeName: string) => Pick<Email, 'subject' | 'text'>,
   ): Promise<void> => {
     const send = async () => {
-      const storeName = await getStoreName();
+      const [emailSender, storeName] = await Promise.all([getEmailSender(), getStoreName()]);
       await emailSender?.send({ to, fromName: storeName, ...createContent(storeName) });
     };
     send().catch((error: unknown) => {
@@ -82,7 +86,7 @@ function createAuth({ config, client, logger, emailSender, getStoreName }: Bette
 
     user: {
       modelName: AUTH_COLLECTIONS.users,
-      changeEmail: { enabled: emailSender !== null },
+      changeEmail: { enabled: true },
     },
     session: {
       modelName: AUTH_COLLECTIONS.sessions,
@@ -101,24 +105,20 @@ function createAuth({ config, client, logger, emailSender, getStoreName }: Bette
         hash: (password) => hash(password),
         verify: ({ hash: storedHash, password }) => verify(storedHash, password),
       },
-      ...(emailSender && {
-        sendResetPassword: ({ user, url }) =>
-          sendInBackground(user.email, (storeName) => ({
-            subject: `Reset your ${storeName} password`,
-            text: `Open this link to choose a new password. It works for one hour.\n\n${url}\n\nIf you did not ask for this, you can ignore this email.`,
-          })),
-      }),
+      sendResetPassword: ({ user, url }) =>
+        sendInBackground(user.email, (storeName) => ({
+          subject: `Reset your ${storeName} password`,
+          text: `Open this link to choose a new password. It works for one hour.\n\n${url}\n\nIf you did not ask for this, you can ignore this email.`,
+        })),
     },
-    ...(emailSender && {
-      emailVerification: {
-        sendOnSignUp: true,
-        sendVerificationEmail: ({ user, url }) =>
-          sendInBackground(user.email, (storeName) => ({
-            subject: `Confirm your email for ${storeName}`,
-            text: `Open this link to confirm your email address.\n\n${url}\n\nIf you did not ask for this, you can ignore this email.`,
-          })),
-      },
-    }),
+    emailVerification: {
+      sendOnSignUp: true,
+      sendVerificationEmail: ({ user, url }) =>
+        sendInBackground(user.email, (storeName) => ({
+          subject: `Confirm your email for ${storeName}`,
+          text: `Open this link to confirm your email address.\n\n${url}\n\nIf you did not ask for this, you can ignore this email.`,
+        })),
+    },
     ...(config.google && {
       socialProviders: {
         google: {
@@ -129,7 +129,17 @@ function createAuth({ config, client, logger, emailSender, getStoreName }: Bette
       },
     }),
 
-    hooks: { before: validateInput },
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        assertValidInput(ctx.path, (ctx.body ?? {}) as Record<string, unknown>);
+        if (EMAIL_ROUTES.has(ctx.path) && !(await getEmailSender())) {
+          throw new APIError('BAD_REQUEST', {
+            code: 'EMAIL_UNAVAILABLE',
+            message: 'The store cannot send emails at the moment. Please contact the store.',
+          });
+        }
+      }),
+    },
     // Names and pictures are changed through our own profile route.
     disabledPaths: ['/update-user'],
     // Express counts requests, because it knows the real client address.
@@ -180,6 +190,19 @@ export async function createAuthentication(options: BetterAuthOptions): Promise<
           query: { disableRefresh: true },
         });
         return session && toIdentity(session.user);
+      },
+
+      async verifyPassword(headers, password) {
+        try {
+          const { status } = await auth.api.verifyPassword({
+            headers: fromNodeHeaders(headers),
+            body: { password },
+          });
+          return status;
+        } catch (error) {
+          if (error instanceof APIError) return false;
+          throw error;
+        }
       },
 
       async createIdentity(input) {

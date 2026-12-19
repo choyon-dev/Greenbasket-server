@@ -4,27 +4,31 @@ import { requireRole } from './modules/auth/authenticate.js';
 import { createAdminCategoriesRouter } from './modules/categories/category.routes.js';
 import { createAdminCustomersRouter } from './modules/customers/customer-admin.routes.js';
 import { createAdminDashboardRouter } from './modules/dashboard/dashboard.routes.js';
+import type { IdentityProvider } from './modules/auth/identity-provider.js';
+import { createAdminIntegrationsRouter } from './modules/integrations/integration.routes.js';
+import type { IntegrationService } from './modules/integrations/integration.service.js';
+import type { Services } from './modules/integrations/services.js';
 import { createAdminInventoryRouter } from './modules/inventory/inventory.routes.js';
 import { createAdminOrdersRouter } from './modules/orders/order-admin.routes.js';
-import type { PaymentGateway } from './modules/payments/payment-gateway.js';
 import { createAdminPaymentsRouter } from './modules/payments/payment-admin.routes.js';
 import { createAdminProductsRouter } from './modules/products/product-admin.routes.js';
 import { createAdminSettingsRouter } from './modules/settings/settings.routes.js';
-import type { ImageStorage } from './modules/uploads/image-storage.js';
 import { createUploadsRouter } from './modules/uploads/uploads.routes.js';
 
 interface AdminRouterOptions {
   authenticate: RequestHandler;
-  imageStorage: ImageStorage | null;
-  paymentGateway: PaymentGateway | null;
+  identityProvider: IdentityProvider;
+  services: Services;
+  integrations: IntegrationService;
   logger: Logger;
 }
 
 /** Every administrator route is mounted here, behind one identity and role check. */
 export function createAdminRouter({
   authenticate,
-  imageStorage,
-  paymentGateway,
+  identityProvider,
+  services,
+  integrations,
   logger,
 }: AdminRouterOptions): Router {
   const router = Router();
@@ -33,11 +37,12 @@ export function createAdminRouter({
   router.use('/categories', createAdminCategoriesRouter());
   router.use('/customers', createAdminCustomersRouter());
   router.use('/dashboard', createAdminDashboardRouter());
+  router.use('/integrations', createAdminIntegrationsRouter(integrations, identityProvider));
   router.use('/orders', createAdminOrdersRouter());
-  router.use('/payments', createAdminPaymentsRouter(paymentGateway, logger));
+  router.use('/payments', createAdminPaymentsRouter(services, logger));
   router.use('/products', createAdminProductsRouter(), createAdminInventoryRouter());
   router.use('/settings', createAdminSettingsRouter());
-  router.use('/uploads', createUploadsRouter(imageStorage));
+  router.use('/uploads', createUploadsRouter(services));
 
   return router;
 }

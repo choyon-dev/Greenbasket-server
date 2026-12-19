@@ -18,6 +18,8 @@ export interface NewIdentity {
 export interface IdentityProvider {
   /** Returns null when the request has no valid session. */
   identify(headers: IncomingHttpHeaders): Promise<Identity | null>;
+  /** Checks the password of the person who sends the request. */
+  verifyPassword(headers: IncomingHttpHeaders, password: string): Promise<boolean>;
   /** Returns null when the email is already registered. */
   createIdentity(input: NewIdentity): Promise<Identity | null>;
   findByEmail(email: string): Promise<Identity | null>;

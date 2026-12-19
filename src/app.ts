@@ -4,19 +4,18 @@ import helmet from 'helmet';
 import { createAdminRouter } from './admin-router.js';
 import type { Env } from './config/env.js';
 import type { Logger } from './config/logger.js';
-import type { AssistantModel } from './modules/assistant/assistant-model.js';
 import { createAssistantRouter } from './modules/assistant/assistant.routes.js';
 import { createAuthenticate } from './modules/auth/authenticate.js';
 import type { IdentityProvider } from './modules/auth/identity-provider.js';
 import { createCartRouter } from './modules/cart/cart.routes.js';
 import { createCategoriesRouter } from './modules/categories/category.routes.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
+import type { IntegrationService } from './modules/integrations/integration.service.js';
+import type { Services } from './modules/integrations/services.js';
 import { createOrdersRouter } from './modules/orders/order.routes.js';
-import type { PaymentGateway } from './modules/payments/payment-gateway.js';
 import { createPaymentsRouter, createPaymentWebhook } from './modules/payments/payment.routes.js';
 import { createCatalogueRouter } from './modules/products/catalogue.routes.js';
 import { createSettingsRouter } from './modules/settings/settings.routes.js';
-import type { ImageStorage } from './modules/uploads/image-storage.js';
 import { createProfileRouter } from './modules/users/user.routes.js';
 import { createOriginCheck } from './shared/middleware/check-origin.js';
 import { handleError, handleUnknownRoute } from './shared/middleware/error-handler.js';
@@ -41,12 +40,8 @@ export interface AppDependencies {
   identityProvider: IdentityProvider;
   /** Answers every request below /api/auth. */
   authHandler: RequestHandler;
-  /** Null when uploads are not configured. */
-  imageStorage: ImageStorage | null;
-  /** Null when only Cash on Delivery is offered. */
-  paymentGateway: PaymentGateway | null;
-  /** Null when the shopping assistant is not configured. */
-  assistantModel: AssistantModel | null;
+  services: Services;
+  integrations: IntegrationService;
 }
 
 /** Builds the HTTP app without opening a port or a connection, so tests can create their own. */
@@ -55,9 +50,8 @@ export function createApp({
   logger,
   identityProvider,
   authHandler,
-  imageStorage,
-  paymentGateway,
-  assistantModel,
+  services,
+  integrations,
 }: AppDependencies): Express {
   const app = express();
   const authenticate = createAuthenticate(identityProvider);
@@ -79,7 +73,7 @@ export function createApp({
   app.all('/api/auth/{*path}', authHandler);
 
   // The signature of a notification covers the unchanged body.
-  app.post('/api/payments/webhook', createPaymentWebhook(paymentGateway, logger));
+  app.post('/api/payments/webhook', createPaymentWebhook(services, logger));
 
   app.use(express.json({ limit: '100kb' }));
 
@@ -87,18 +81,18 @@ export function createApp({
   app.use('/api/me', createProfileRouter(authenticate));
   app.use(
     '/api/settings',
-    createSettingsRouter({
-      isOnlinePaymentEnabled: paymentGateway !== null,
-      isGoogleSignInEnabled: config.google !== undefined,
-    }),
+    createSettingsRouter({ services, isGoogleSignInEnabled: config.google !== undefined }),
   );
   app.use('/api/categories', createCategoriesRouter());
   app.use('/api/products', createCatalogueRouter());
   app.use('/api/cart', createCartRouter(authenticate));
-  app.use('/api/orders', createOrdersRouter({ authenticate, paymentGateway }));
-  app.use('/api/payments', createPaymentsRouter({ authenticate, gateway: paymentGateway, logger }));
-  app.use('/api/assistant', createAssistantRouter(assistantModel, logger));
-  app.use('/api/admin', createAdminRouter({ authenticate, imageStorage, paymentGateway, logger }));
+  app.use('/api/orders', createOrdersRouter({ authenticate, services }));
+  app.use('/api/payments', createPaymentsRouter({ authenticate, services, logger }));
+  app.use('/api/assistant', createAssistantRouter(services, logger));
+  app.use(
+    '/api/admin',
+    createAdminRouter({ authenticate, identityProvider, services, integrations, logger }),
+  );
 
   app.use(handleUnknownRoute);
   app.use(handleError);

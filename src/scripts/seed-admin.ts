@@ -31,7 +31,7 @@ const { identityProvider } = await createAuthentication({
   config: env,
   client: mongoose.connection.getClient(),
   logger,
-  emailSender: null,
+  getEmailSender: () => Promise.resolve(null),
   getStoreName,
 });
 const admin = await setUpAdmin(identityProvider, input.data, {

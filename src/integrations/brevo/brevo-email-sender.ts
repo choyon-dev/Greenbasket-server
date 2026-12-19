@@ -1,4 +1,4 @@
-import type { BrevoConfig } from '../../config/env.js';
+import type { BrevoConfig } from '../../config/integration-schemas.js';
 import type { EmailSender } from '../../modules/email/email-sender.js';
 
 const API_URL = 'https://api.brevo.com/v3/smtp/email';

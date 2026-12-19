@@ -3,7 +3,7 @@ import { sendData, sendPage } from '../../shared/http/responses.js';
 import { createRateLimiter } from '../../shared/middleware/rate-limit.js';
 import { parseIdParam } from '../../shared/validation/common-schemas.js';
 import { getCurrentUser, requireRole } from '../auth/authenticate.js';
-import type { PaymentGateway } from '../payments/payment-gateway.js';
+import type { Services } from '../integrations/services.js';
 import { getSettings } from '../settings/settings.service.js';
 import { prepareCheckout, toQuote } from './checkout.service.js';
 import { cancelOwnOrder } from './order-lifecycle.service.js';
@@ -19,10 +19,10 @@ import { placeOrder } from './place-order.service.js';
 
 interface OrdersRouterOptions {
   authenticate: RequestHandler;
-  paymentGateway: PaymentGateway | null;
+  services: Services;
 }
 
-export function createOrdersRouter({ authenticate, paymentGateway }: OrdersRouterOptions): Router {
+export function createOrdersRouter({ authenticate, services }: OrdersRouterOptions): Router {
   const router = Router();
 
   router.use(authenticate, requireRole('customer'));
@@ -35,6 +35,7 @@ export function createOrdersRouter({ authenticate, paymentGateway }: OrdersRoute
   router.post('/', createRateLimiter({ windowMinutes: 15, limit: 20 }), async (req, res) => {
     const { idempotencyKey } = placeOrderHeadersSchema.parse(req.headers);
     const input = placeOrderSchema.parse(req.body);
+    const paymentGateway = await services.getPaymentGateway();
     const { order, isNew } = await placeOrder(
       getCurrentUser(req),
       input,

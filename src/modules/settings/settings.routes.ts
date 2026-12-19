@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { sendData } from '../../shared/http/responses.js';
+import type { Services } from '../integrations/services.js';
 import { updateSettingsSchema } from './settings.schema.js';
 import {
   getSettings,
@@ -8,17 +9,30 @@ import {
   updateSettings,
 } from './settings.service.js';
 
-/** Optional features that the client must hide when they are not configured. */
-interface EnabledFeatures {
-  isOnlinePaymentEnabled: boolean;
+interface SettingsRouterOptions {
+  services: Services;
   isGoogleSignInEnabled: boolean;
 }
 
-export function createSettingsRouter(features: EnabledFeatures): Router {
+export function createSettingsRouter({
+  services,
+  isGoogleSignInEnabled,
+}: SettingsRouterOptions): Router {
   const router = Router();
 
   router.get('/', async (_req, res) => {
-    sendData(res, { ...toPublicSettings(await getSettings()), ...features });
+    const [settings, gateway, assistant] = await Promise.all([
+      getSettings(),
+      services.getPaymentGateway(),
+      services.getAssistantModel(),
+    ]);
+    sendData(res, {
+      ...toPublicSettings(settings),
+      // Optional features that the client must hide when they are not configured.
+      isGoogleSignInEnabled,
+      isOnlinePaymentEnabled: gateway !== null,
+      isAssistantEnabled: assistant !== null,
+    });
   });
 
   return router;

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { OpenRouterConfig } from '../../config/env.js';
+import type { OpenRouterConfig } from '../../config/integration-schemas.js';
 import {
   AssistantQuotaError,
   type AssistantAnswer,

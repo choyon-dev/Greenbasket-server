@@ -4,12 +4,11 @@ import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { loadEnv } from './config/env.js';
 import { createLogger } from './config/logger.js';
 import { createAuthentication } from './integrations/better-auth/better-auth.js';
-import { createBrevoEmailSender } from './integrations/brevo/brevo-email-sender.js';
-import { createCloudinaryImageStorage } from './integrations/cloudinary/cloudinary-image-storage.js';
-import { createOpenRouterAssistantModel } from './integrations/openrouter/openrouter-assistant-model.js';
-import { createStripeGateway } from './integrations/stripe/stripe-gateway.js';
-import type { EmailSender } from './modules/email/email-sender.js';
+import { createIntegrationChecks } from './integrations/integration-checks.js';
+import { createLiveServices } from './integrations/live-services.js';
 import { createLogEmailSender } from './modules/email/log-email-sender.js';
+import { IntegrationStore } from './modules/integrations/integration-store.js';
+import { IntegrationService } from './modules/integrations/integration.service.js';
 import { cleanUpPayments } from './modules/payments/expiry.service.js';
 import { getStoreName } from './modules/settings/settings.service.js';
 import { repeat } from './shared/jobs/repeat.js';
@@ -22,40 +21,44 @@ const logger = createLogger(env.LOG_LEVEL);
 
 await connectDatabase(env.MONGODB_URI);
 
-function createEmailSender(): EmailSender | null {
-  if (env.brevo) return createBrevoEmailSender(env.brevo);
-  return env.NODE_ENV === 'development' ? createLogEmailSender(logger) : null;
-}
+const store = new IntegrationStore({ env, logger });
+const services = createLiveServices({
+  store,
+  clientUrl: env.CLIENT_URL,
+  fallbackEmailSender: env.NODE_ENV === 'development' ? createLogEmailSender(logger) : null,
+});
+const integrations = new IntegrationService({
+  store,
+  checks: createIntegrationChecks(),
+  logger,
+  clientUrl: env.CLIENT_URL,
+});
 
 const { identityProvider, handler: authHandler } = await createAuthentication({
   config: env,
   client: mongoose.connection.getClient(),
   logger,
-  emailSender: createEmailSender(),
+  getEmailSender: () => services.getEmailSender(),
   getStoreName,
 });
-
-const paymentGateway = env.stripe ? createStripeGateway(env.stripe, env.CLIENT_URL) : null;
 
 const app = createApp({
   config: env,
   logger,
   identityProvider,
   authHandler,
-  imageStorage: env.cloudinary ? createCloudinaryImageStorage(env.cloudinary) : null,
-  paymentGateway,
-  assistantModel: env.openrouter ? createOpenRouterAssistantModel(env.openrouter) : null,
+  services,
+  integrations,
 });
 
-const stopPaymentCleanUp = paymentGateway
-  ? repeat(async () => {
-      try {
-        await cleanUpPayments(paymentGateway, logger);
-      } catch (error) {
-        logger.error({ err: error }, 'Payment clean-up failed');
-      }
-    }, PAYMENT_CLEAN_UP_PAUSE_MS)
-  : null;
+const stopPaymentCleanUp = repeat(async () => {
+  try {
+    const paymentGateway = await services.getPaymentGateway();
+    if (paymentGateway) await cleanUpPayments(paymentGateway, logger);
+  } catch (error) {
+    logger.error({ err: error }, 'Payment clean-up failed');
+  }
+}, PAYMENT_CLEAN_UP_PAUSE_MS);
 
 const server = app.listen(env.PORT, (error) => {
   if (error) throw error;
@@ -68,7 +71,7 @@ function shutDown(signal: NodeJS.Signals): void {
 
   server.close(() => {
     void (async () => {
-      await stopPaymentCleanUp?.();
+      await stopPaymentCleanUp();
       await disconnectDatabase();
       process.exit(0);
     })();
