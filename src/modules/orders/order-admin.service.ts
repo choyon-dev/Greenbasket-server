@@ -5,6 +5,7 @@ import { createSearchFilter } from '../../shared/text/search.js';
 import { startOfDhakaDay } from '../../shared/time/dhaka-time.js';
 import { toAdminPayment } from '../payments/payment.mapper.js';
 import { PaymentModel } from '../payments/payment.model.js';
+import { UserModel } from '../users/user.model.js';
 import { getAdminActions } from './order-actions.js';
 import { findOrders, getOrderPayments } from './order-query.service.js';
 import { toOrderDetails } from './order.mapper.js';
@@ -73,6 +74,24 @@ export function collectCash(orderId: string, adminId: Types.ObjectId): Promise<O
   });
 }
 
+/** Names of the people in the history. A change without a person was made by the system. */
+async function describeHistory({ statusHistory }: OrderDocument) {
+  const people = await UserModel.find({
+    _id: { $in: statusHistory.flatMap(({ changedBy }) => changedBy ?? []) },
+  });
+  const peopleById = new Map(people.map((person) => [person.id, person]));
+
+  return statusHistory.map(({ status, changedAt, changedBy, reason }) => {
+    const person = changedBy && peopleById.get(changedBy.toString());
+    return {
+      status,
+      changedAt,
+      changedBy: person ? { id: person.id, name: person.name, role: person.role } : null,
+      reason,
+    };
+  });
+}
+
 /** Adds what only the administrator may see. */
 export async function describeOrderForAdmin(order: OrderDocument) {
   const payments = await getOrderPayments(order);
@@ -82,11 +101,6 @@ export async function describeOrderForAdmin(order: OrderDocument) {
     actions: getAdminActions(order),
     customerId: order.customerId.toString(),
     customerEmail: order.customerEmail,
-    statusHistory: order.statusHistory.map(({ status, changedAt, changedBy, reason }) => ({
-      status,
-      changedAt,
-      changedBy: changedBy?.toString() ?? null,
-      reason,
-    })),
+    statusHistory: await describeHistory(order),
   };
 }

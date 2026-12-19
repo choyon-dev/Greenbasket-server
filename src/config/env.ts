@@ -6,12 +6,14 @@ const cloudinarySchema = z.object({
   CLOUDINARY_API_SECRET: z.string(),
 });
 
-const sslcommerzSchema = z.object({
-  SSLCOMMERZ_STORE_ID: z.string(),
-  SSLCOMMERZ_STORE_PASSWORD: z.string(),
-  SSLCOMMERZ_IS_SANDBOX: z.stringbool().default(true),
-  /** Public address of this server, for payment notifications. */
-  API_PUBLIC_URL: z.url().transform((value) => new URL(value).origin),
+const stripeSchema = z.object({
+  // Real payments are outside the scope of this project, so a live key is refused.
+  STRIPE_SECRET_KEY: z.string().regex(/^(?:sk|rk)_test_/, 'Use a key of the Stripe test mode'),
+  /** Without it, payments are confirmed only when the customer returns to the shop. */
+  STRIPE_WEBHOOK_SECRET: z
+    .string()
+    .regex(/^whsec_/, 'Use the signing secret of the webhook')
+    .optional(),
 });
 
 const googleSchema = z.object({
@@ -25,10 +27,18 @@ const brevoSchema = z.object({
   EMAIL_FROM: z.email(),
 });
 
-const geminiSchema = z.object({
-  GEMINI_API_KEY: z.string(),
-  /** Free-tier models change over time, so the name is configuration. */
-  GEMINI_MODEL: z.string(),
+const openrouterSchema = z.object({
+  OPENROUTER_API_KEY: z.string(),
+  /** One or more model names, separated by commas. The next one is used when one fails. */
+  OPENROUTER_MODELS: z
+    .string()
+    .transform((names) =>
+      names
+        .split(',')
+        .map((name) => name.trim())
+        .filter(Boolean),
+    )
+    .refine((names) => names.length > 0, 'Enter at least one model name'),
 });
 
 const envSchema = z.object({
@@ -45,14 +55,14 @@ const envSchema = z.object({
 export type CloudinaryConfig = z.infer<typeof cloudinarySchema>;
 export type BrevoConfig = z.infer<typeof brevoSchema>;
 export type GoogleConfig = z.infer<typeof googleSchema>;
-export type GeminiConfig = z.infer<typeof geminiSchema>;
-export type SslcommerzConfig = z.infer<typeof sslcommerzSchema>;
+export type OpenRouterConfig = z.infer<typeof openrouterSchema>;
+export type StripeConfig = z.infer<typeof stripeSchema>;
 
 export type Env = z.infer<typeof envSchema> & {
   /** These are undefined when the feature is not configured. */
   cloudinary?: CloudinaryConfig;
-  sslcommerz?: SslcommerzConfig;
-  gemini?: GeminiConfig;
+  stripe?: StripeConfig;
+  openrouter?: OpenRouterConfig;
   google?: GoogleConfig;
   brevo?: BrevoConfig;
 };
@@ -78,20 +88,16 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'],
     values,
   );
-  const sslcommerz = parseOptionalGroup(
-    sslcommerzSchema,
-    ['SSLCOMMERZ_STORE_ID', 'SSLCOMMERZ_STORE_PASSWORD'],
-    values,
-  );
+  const stripe = parseOptionalGroup(stripeSchema, ['STRIPE_SECRET_KEY'], values);
   const google = parseOptionalGroup(
     googleSchema,
     ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
     values,
   );
   const brevo = parseOptionalGroup(brevoSchema, ['BREVO_API_KEY'], values);
-  const gemini = parseOptionalGroup(geminiSchema, ['GEMINI_API_KEY'], values);
+  const openrouter = parseOptionalGroup(openrouterSchema, ['OPENROUTER_API_KEY'], values);
 
-  const results = [env, cloudinary, sslcommerz, gemini, google, brevo];
+  const results = [env, cloudinary, stripe, openrouter, google, brevo];
   const problems = results
     .flatMap((result) => result.error?.issues ?? [])
     .map((issue) => `  ${issue.path.join('.')}: ${issue.message}`);
@@ -102,8 +108,8 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   return {
     ...env.data,
     cloudinary: cloudinary.data,
-    sslcommerz: sslcommerz.data,
-    gemini: gemini.data,
+    stripe: stripe.data,
+    openrouter: openrouter.data,
     google: google.data,
     brevo: brevo.data,
   };

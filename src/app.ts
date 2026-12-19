@@ -13,7 +13,7 @@ import { createCategoriesRouter } from './modules/categories/category.routes.js'
 import { createHealthRouter } from './modules/health/health.routes.js';
 import { createOrdersRouter } from './modules/orders/order.routes.js';
 import type { PaymentGateway } from './modules/payments/payment-gateway.js';
-import { createSslcommerzRouter } from './modules/payments/sslcommerz.routes.js';
+import { createPaymentsRouter, createPaymentWebhook } from './modules/payments/payment.routes.js';
 import { createCatalogueRouter } from './modules/products/catalogue.routes.js';
 import { createSettingsRouter } from './modules/settings/settings.routes.js';
 import type { ImageStorage } from './modules/uploads/image-storage.js';
@@ -61,7 +61,6 @@ export function createApp({
 }: AppDependencies): Express {
   const app = express();
   const authenticate = createAuthenticate(identityProvider);
-  const isOnlinePaymentEnabled = paymentGateway !== null;
 
   // Needed for correct client IPs, which the rate limiters depend on.
   app.set('trust proxy', config.TRUST_PROXY_HOPS);
@@ -79,34 +78,27 @@ export function createApp({
   app.post(CREDENTIAL_ROUTES, createRateLimiter({ windowMinutes: 15, limit: 20 }));
   app.all('/api/auth/{*path}', authHandler);
 
-  app.use(express.json({ limit: '100kb' }));
+  // The signature of a notification covers the unchanged body.
+  app.post('/api/payments/webhook', createPaymentWebhook(paymentGateway, logger));
 
-  // The payment provider sends requests from its own website, so this comes before the origin check.
-  app.use(
-    '/api/payments/sslcommerz',
-    createSslcommerzRouter({
-      authenticate,
-      gateway: paymentGateway,
-      logger,
-      clientUrl: config.CLIENT_URL,
-    }),
-  );
+  app.use(express.json({ limit: '100kb' }));
 
   app.use(createOriginCheck(config.CLIENT_URL));
   app.use('/api/me', createProfileRouter(authenticate));
   app.use(
     '/api/settings',
     createSettingsRouter({
-      isOnlinePaymentEnabled,
+      isOnlinePaymentEnabled: paymentGateway !== null,
       isGoogleSignInEnabled: config.google !== undefined,
     }),
   );
   app.use('/api/categories', createCategoriesRouter());
   app.use('/api/products', createCatalogueRouter());
   app.use('/api/cart', createCartRouter(authenticate));
-  app.use('/api/orders', createOrdersRouter({ authenticate, isOnlinePaymentEnabled }));
+  app.use('/api/orders', createOrdersRouter({ authenticate, paymentGateway }));
+  app.use('/api/payments', createPaymentsRouter({ authenticate, gateway: paymentGateway, logger }));
   app.use('/api/assistant', createAssistantRouter(assistantModel, logger));
-  app.use('/api/admin', createAdminRouter({ authenticate, imageStorage }));
+  app.use('/api/admin', createAdminRouter({ authenticate, imageStorage, paymentGateway, logger }));
 
   app.use(handleUnknownRoute);
   app.use(handleError);

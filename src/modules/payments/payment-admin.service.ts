@@ -1,7 +1,9 @@
 import mongoose, { type QueryFilter, type Types } from 'mongoose';
-import { conflict, notFound } from '../../shared/errors/app-error.js';
+import type { Logger } from '../../config/logger.js';
+import { AppError, conflict, notFound } from '../../shared/errors/app-error.js';
 import { getSkip, type Page } from '../../shared/http/pagination.js';
 import { OrderModel } from '../orders/order.model.js';
+import type { PaymentGateway, RefundResult } from './payment-gateway.js';
 import { PaymentModel, type Payment, type PaymentDocument } from './payment.model.js';
 import type { PaymentQuery } from './payment.schema.js';
 
@@ -26,15 +28,14 @@ export async function listPayments({
   return { items, totalItems };
 }
 
-/** Records a refund that the administrator completed at the provider. It moves no money. */
-export function recordRefund(
-  paymentId: string,
+function completeRefund(
+  paymentId: Types.ObjectId,
   adminId: Types.ObjectId,
   reference: string,
 ): Promise<PaymentDocument> {
   return mongoose.connection.transaction(async (session) => {
-    const payment = await PaymentModel.findOneAndUpdate(
-      { _id: paymentId, status: 'paid', refundStatus: 'required' },
+    const payment = await PaymentModel.findByIdAndUpdate(
+      paymentId,
       {
         status: 'refunded',
         refundStatus: 'completed',
@@ -43,12 +44,7 @@ export function recordRefund(
         recordedBy: adminId,
       },
       { returnDocument: 'after', session },
-    );
-    if (!payment) {
-      const exists = await PaymentModel.exists({ _id: paymentId }).session(session);
-      if (!exists) throw notFound('This payment does not exist.');
-      throw conflict('No refund is due for this payment.', 'REFUND_NOT_DUE');
-    }
+    ).orFail();
 
     // A customer who paid twice gets one payment back. The order itself then stays paid.
     const isStillPaid = await PaymentModel.exists({
@@ -64,4 +60,41 @@ export function recordRefund(
     }
     return payment;
   });
+}
+
+/**
+ * Sends the money back through the provider. Only a refund that the provider reports as completed
+ * counts. Until then the payment stays marked, and the administrator can check it again.
+ */
+export async function refundPayment(
+  gateway: PaymentGateway,
+  logger: Logger,
+  paymentId: string,
+  adminId: Types.ObjectId,
+): Promise<PaymentDocument> {
+  const payment = await PaymentModel.findById(paymentId);
+  if (!payment) throw notFound('This payment does not exist.');
+  if (
+    payment.status !== 'paid' ||
+    payment.refundStatus !== 'required' ||
+    !payment.providerReference
+  ) {
+    throw conflict('No refund is due for this payment.', 'REFUND_NOT_DUE');
+  }
+
+  let refund: RefundResult;
+  try {
+    refund = await gateway.refund(payment.providerReference, payment.amount);
+  } catch (error) {
+    logger.error({ err: error, paymentId }, 'Refund failed');
+    throw new AppError(
+      502,
+      'REFUND_FAILED',
+      'The refund did not work. Nothing was recorded. Please try again.',
+    );
+  }
+
+  if (refund.isCompleted) return completeRefund(payment._id, adminId, refund.reference);
+  payment.refundReference = refund.reference;
+  return payment.save();
 }

@@ -6,8 +6,8 @@ import { createLogger } from './config/logger.js';
 import { createAuthentication } from './integrations/better-auth/better-auth.js';
 import { createBrevoEmailSender } from './integrations/brevo/brevo-email-sender.js';
 import { createCloudinaryImageStorage } from './integrations/cloudinary/cloudinary-image-storage.js';
-import { createGeminiAssistantModel } from './integrations/gemini/gemini-assistant-model.js';
-import { createSslcommerzGateway } from './integrations/sslcommerz/sslcommerz-gateway.js';
+import { createOpenRouterAssistantModel } from './integrations/openrouter/openrouter-assistant-model.js';
+import { createStripeGateway } from './integrations/stripe/stripe-gateway.js';
 import type { EmailSender } from './modules/email/email-sender.js';
 import { createLogEmailSender } from './modules/email/log-email-sender.js';
 import { cleanUpPayments } from './modules/payments/expiry.service.js';
@@ -35,7 +35,7 @@ const { identityProvider, handler: authHandler } = await createAuthentication({
   getStoreName,
 });
 
-const paymentGateway = env.sslcommerz ? createSslcommerzGateway(env.sslcommerz) : null;
+const paymentGateway = env.stripe ? createStripeGateway(env.stripe, env.CLIENT_URL) : null;
 
 const app = createApp({
   config: env,
@@ -44,7 +44,7 @@ const app = createApp({
   authHandler,
   imageStorage: env.cloudinary ? createCloudinaryImageStorage(env.cloudinary) : null,
   paymentGateway,
-  assistantModel: env.gemini ? createGeminiAssistantModel(env.gemini) : null,
+  assistantModel: env.openrouter ? createOpenRouterAssistantModel(env.openrouter) : null,
 });
 
 const stopPaymentCleanUp = paymentGateway

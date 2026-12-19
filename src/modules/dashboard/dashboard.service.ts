@@ -61,7 +61,7 @@ async function sumCollectedMoney() {
   const getTotal = (method: PaymentMethod) => groups.find(({ _id }) => _id === method)?.total ?? 0;
   return {
     collectedCod: getTotal('cod'),
-    onlineRevenue: getTotal('sslcommerz'),
+    onlineRevenue: getTotal('stripe'),
     refundsDue: groups.reduce((sum, { refundsDue }) => sum + refundsDue, 0),
   };
 }

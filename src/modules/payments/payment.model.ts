@@ -1,6 +1,6 @@
 import { model, Schema, type HydratedDocument, type Types } from 'mongoose';
 
-export const PAYMENT_METHODS = ['cod', 'sslcommerz'] as const;
+export const PAYMENT_METHODS = ['cod', 'stripe'] as const;
 export const PAYMENT_STATUSES = ['unpaid', 'pending', 'paid', 'failed', 'refunded'] as const;
 export const REFUND_STATUSES = ['none', 'required', 'completed'] as const;
 
@@ -14,6 +14,8 @@ export interface Payment {
   provider: PaymentMethod;
   /** Created by us, and sent to the provider for online payments. */
   transactionId: string;
+  /** The payment page at the provider. */
+  sessionId: string | null;
   /** The provider's own reference. */
   providerReference: string | null;
   amount: number;
@@ -25,7 +27,7 @@ export interface Payment {
   paidAt: Date | null;
   refundedAt: Date | null;
   refundReference: string | null;
-  /** The administrator who recorded the cash or the refund, or null. */
+  /** The administrator who recorded the cash or made the refund, or null. */
   recordedBy: Types.ObjectId | null;
   createdAt: Date;
 }
@@ -37,6 +39,7 @@ const paymentSchema = new Schema<Payment>(
     orderId: { type: Schema.Types.ObjectId, ref: 'Order', required: true, index: true },
     provider: { type: String, enum: PAYMENT_METHODS, required: true },
     transactionId: { type: String, required: true, unique: true },
+    sessionId: { type: String, default: null, index: true },
     providerReference: { type: String, default: null },
     amount: { type: Number, required: true, min: 0 },
     currency: { type: String, enum: ['BDT'], default: 'BDT' },

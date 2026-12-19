@@ -23,25 +23,36 @@ async function forEachSafely<Item extends { id: string }>(
   }
 }
 
+/** Attempts that should end: they are old, or their order was cancelled in the meantime. */
+async function findAttemptsToClose(now: Date) {
+  const attempts = await PaymentModel.find({ provider: 'stripe', status: 'pending' })
+    .sort({ createdAt: 1 })
+    .limit(BATCH_SIZE);
+  const cancelledOrders = await OrderModel.find({
+    _id: { $in: attempts.map(({ orderId }) => orderId) },
+    status: 'cancelled',
+  }).select('_id');
+
+  const cancelledIds = new Set(cancelledOrders.map((order) => order.id));
+  return attempts.filter(
+    ({ createdAt, orderId }) =>
+      now.getTime() - createdAt.getTime() >= ATTEMPT_LIFETIME_MS ||
+      cancelledIds.has(orderId.toString()),
+  );
+}
+
 /**
- * Settles attempts whose notification never came, and then cancels orders that ran out of time.
- * An order waits for its open attempts, so stock is held for at most about 60 minutes.
+ * Settles attempts whose notification never came, closes payment pages that must not be used any
+ * more, and then cancels orders that ran out of time. An order waits for its open attempts, so
+ * stock is held for at most about 60 minutes.
  */
 export async function cleanUpPayments(
   gateway: PaymentGateway,
   logger: Logger,
   now = new Date(),
 ): Promise<void> {
-  const oldAttempts = await PaymentModel.find({
-    provider: 'sslcommerz',
-    status: 'pending',
-    createdAt: { $lte: new Date(now.getTime() - ATTEMPT_LIFETIME_MS) },
-  })
-    .sort({ updatedAt: 1 })
-    .limit(BATCH_SIZE);
-
-  await forEachSafely(oldAttempts, logger, ({ transactionId }) =>
-    closeAttempt(gateway, logger, { tran_id: transactionId }),
+  await forEachSafely(await findAttemptsToClose(now), logger, (payment) =>
+    closeAttempt(gateway, logger, payment),
   );
 
   const expiredOrders = await OrderModel.find({

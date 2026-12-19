@@ -10,6 +10,19 @@ export function isWaitingForPayment({ paymentMethod, paymentStatus }: OrderState
   return paymentMethod !== 'cod' && paymentStatus !== 'paid';
 }
 
+/** The customer can start or continue an online payment. */
+export function canPayOnline(
+  order: OrderState & Pick<Order, 'paymentExpiresAt'>,
+  now = new Date(),
+): boolean {
+  return (
+    order.status === 'pending' &&
+    isWaitingForPayment(order) &&
+    order.paymentExpiresAt !== null &&
+    order.paymentExpiresAt > now
+  );
+}
+
 export function canCustomerCancel({ status }: OrderState): boolean {
   return CUSTOMER_CAN_CANCEL.includes(status);
 }

@@ -1,7 +1,8 @@
 import mongoose from 'mongoose';
-import { conflict } from '../../shared/errors/app-error.js';
+import { AppError, conflict } from '../../shared/errors/app-error.js';
 import { CartModel } from '../cart/cart.model.js';
 import { changeStock } from '../inventory/inventory.service.js';
+import type { PaymentGateway } from '../payments/payment-gateway.js';
 import { PaymentModel } from '../payments/payment.model.js';
 import { getSettings } from '../settings/settings.service.js';
 import type { UserDocument } from '../users/user.model.js';
@@ -12,10 +13,6 @@ import type { PlaceOrderInput } from './order.schema.js';
 
 /** How long an unpaid online order keeps its stock and accepts new payment attempts. */
 const PAYMENT_WINDOW_MS = 30 * 60_000;
-
-/** Limits of the payment provider, in paisa: ৳10 to ৳500,000. */
-const MIN_ONLINE_TOTAL = 10_00;
-const MAX_ONLINE_TOTAL = 500_000_00;
 
 interface PlacedOrder {
   order: OrderDocument;
@@ -31,7 +28,13 @@ export async function placeOrder(
   customer: UserDocument,
   input: PlaceOrderInput,
   idempotencyKey: string,
+  onlineLimits: PaymentGateway['limits'] | undefined,
 ): Promise<PlacedOrder> {
+  const isOnline = input.paymentMethod !== 'cod';
+  if (isOnline && !onlineLimits) {
+    throw new AppError(503, 'FEATURE_UNAVAILABLE', 'Online payment is not available.');
+  }
+
   const settings = await getSettings();
 
   return mongoose.connection.transaction(async (session): Promise<PlacedOrder> => {
@@ -47,12 +50,15 @@ export async function placeOrder(
       throw conflict('The total has changed. Please review your order again.', 'QUOTE_CHANGED');
     }
 
-    const isOnline = input.paymentMethod === 'sslcommerz';
     if (
       isOnline &&
-      (totals.grandTotal < MIN_ONLINE_TOTAL || totals.grandTotal > MAX_ONLINE_TOTAL)
+      onlineLimits &&
+      (totals.grandTotal < onlineLimits.min || totals.grandTotal > onlineLimits.max)
     ) {
-      throw conflict('This total cannot be paid online.', 'PAYMENT_NOT_POSSIBLE');
+      throw conflict(
+        'This total cannot be paid online. Please choose cash on delivery.',
+        'PAYMENT_NOT_POSSIBLE',
+      );
     }
 
     const now = new Date();

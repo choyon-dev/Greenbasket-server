@@ -1,4 +1,4 @@
-import { canCustomerCancel, getAdminActions } from './order-actions.js';
+import { canCustomerCancel, canPayOnline, getAdminActions } from './order-actions.js';
 import type { OrderDocument } from './order.model.js';
 
 const PREVIEW_ITEMS = 4;
@@ -27,6 +27,7 @@ export function toOrderDetails(order: OrderDocument) {
   return {
     ...toOrderSummary(order),
     canCustomerCancel: canCustomerCancel(order),
+    canPayOnline: canPayOnline(order),
     items: order.items.map((item) => ({
       productId: item.productId.toString(),
       name: item.name,
