@@ -16,7 +16,7 @@ export async function findOrCreateUser(identity: Identity): Promise<UserDocument
   const email = identity.email.toLowerCase();
 
   try {
-    const existing = await UserModel.findOne({ firebaseUid: identity.uid });
+    const existing = await UserModel.findOne({ authId: identity.id });
     if (existing) {
       // The provider owns the email address, so follow a change that it has verified.
       if (existing.email !== email) {
@@ -27,16 +27,16 @@ export async function findOrCreateUser(identity: Identity): Promise<UserDocument
     }
 
     return await UserModel.create({
-      firebaseUid: identity.uid,
+      authId: identity.id,
       name: getInitialName(identity),
       email,
-      photoUrl: identity.photoUrl,
+      photoUrl: identity.photoUrl ?? undefined,
     });
   } catch (error) {
     if (!isDuplicateKeyError(error)) throw error;
 
     // Two first requests can race. The loser reads the profile that the winner created.
-    const created = await UserModel.findOne({ firebaseUid: identity.uid, email });
+    const created = await UserModel.findOne({ authId: identity.id, email });
     if (created) return created;
     throw conflict('This account could not be linked. Please contact support.', 'ACCOUNT_CONFLICT');
   }

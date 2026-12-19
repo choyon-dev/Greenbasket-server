@@ -1,9 +1,10 @@
+import mongoose from 'mongoose';
 import { z } from 'zod';
 import { connectDatabase, disconnectDatabase } from '../config/database.js';
 import { loadEnv } from '../config/env.js';
 import { createLogger } from '../config/logger.js';
-import { createFirebaseIdentityProvider } from '../integrations/firebase/firebase-identity-provider.js';
-import { registerSchema } from '../modules/auth/auth.schema.js';
+import { createAuthentication } from '../integrations/better-auth/better-auth.js';
+import { newIdentitySchema } from '../modules/auth/auth.schema.js';
 import { setUpAdmin } from '../modules/users/admin-setup.js';
 
 const adminEnvSchema = z
@@ -13,7 +14,7 @@ const adminEnvSchema = z
     email: env.ADMIN_EMAIL,
     password: env.ADMIN_PASSWORD,
   }))
-  .pipe(registerSchema);
+  .pipe(newIdentitySchema);
 
 const env = loadEnv();
 const logger = createLogger(env.LOG_LEVEL);
@@ -22,7 +23,13 @@ const input = adminEnvSchema.parse(process.env);
 await connectDatabase(env.MONGODB_URI);
 
 try {
-  const admin = await setUpAdmin(createFirebaseIdentityProvider(env), input, {
+  const { identityProvider } = await createAuthentication({
+    config: env,
+    client: mongoose.connection.getClient(),
+    logger,
+    emailSender: null,
+  });
+  const admin = await setUpAdmin(identityProvider, input, {
     promoteExisting: process.argv.includes('--promote-existing'),
   });
   logger.info({ userId: admin.id }, 'Administrator is ready');

@@ -1,12 +1,11 @@
 import cors from 'cors';
-import express, { type Express } from 'express';
+import express, { type Express, type RequestHandler } from 'express';
 import helmet from 'helmet';
 import { createAdminRouter } from './admin-router.js';
 import type { Env } from './config/env.js';
 import type { Logger } from './config/logger.js';
 import type { AssistantModel } from './modules/assistant/assistant-model.js';
 import { createAssistantRouter } from './modules/assistant/assistant.routes.js';
-import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createAuthenticate } from './modules/auth/authenticate.js';
 import type { IdentityProvider } from './modules/auth/identity-provider.js';
 import { createCartRouter } from './modules/cart/cart.routes.js';
@@ -19,14 +18,29 @@ import { createCatalogueRouter } from './modules/products/catalogue.routes.js';
 import { createSettingsRouter } from './modules/settings/settings.routes.js';
 import type { ImageStorage } from './modules/uploads/image-storage.js';
 import { createProfileRouter } from './modules/users/user.routes.js';
+import { createOriginCheck } from './shared/middleware/check-origin.js';
 import { handleError, handleUnknownRoute } from './shared/middleware/error-handler.js';
 import { createRateLimiter } from './shared/middleware/rate-limit.js';
 import { createRequestLogger } from './shared/middleware/request-logger.js';
+
+/** Routes on which somebody could try out passwords or send many emails. */
+const CREDENTIAL_ROUTES = [
+  '/api/auth/sign-in/email',
+  '/api/auth/sign-up/email',
+  '/api/auth/request-password-reset',
+  '/api/auth/reset-password',
+  '/api/auth/change-password',
+  '/api/auth/change-email',
+  '/api/auth/send-verification-email',
+  '/api/auth/verify-password',
+];
 
 export interface AppDependencies {
   config: Pick<Env, 'CLIENT_URL' | 'TRUST_PROXY_HOPS'>;
   logger: Logger;
   identityProvider: IdentityProvider;
+  /** Answers every request below /api/auth. */
+  authHandler: RequestHandler;
   /** Null when uploads are not configured. */
   imageStorage: ImageStorage | null;
   /** Null when only Cash on Delivery is offered. */
@@ -40,6 +54,7 @@ export function createApp({
   config,
   logger,
   identityProvider,
+  authHandler,
   imageStorage,
   paymentGateway,
   assistantModel,
@@ -53,21 +68,20 @@ export function createApp({
 
   app.use(createRequestLogger(logger));
   app.use(helmet());
-  app.use(cors({ origin: config.CLIENT_URL }));
+  app.use(cors({ origin: config.CLIENT_URL, credentials: true }));
 
   // Before the rate limiter, so uptime checks are never blocked.
   app.use('/api/health', createHealthRouter());
 
   app.use('/api', createRateLimiter({ windowMinutes: 15, limit: 600 }));
+
+  // Better Auth reads the request body itself, so it comes before the JSON parser.
+  app.post(CREDENTIAL_ROUTES, createRateLimiter({ windowMinutes: 15, limit: 20 }));
+  app.all('/api/auth/{*path}', authHandler);
+
   app.use(express.json({ limit: '100kb' }));
 
-  app.use('/api/auth', createAuthRouter(identityProvider));
-  app.use('/api/me', createProfileRouter(authenticate));
-  app.use('/api/settings', createSettingsRouter(isOnlinePaymentEnabled));
-  app.use('/api/categories', createCategoriesRouter());
-  app.use('/api/products', createCatalogueRouter());
-  app.use('/api/cart', createCartRouter(authenticate));
-  app.use('/api/orders', createOrdersRouter({ authenticate, isOnlinePaymentEnabled }));
+  // The payment provider sends requests from its own website, so this comes before the origin check.
   app.use(
     '/api/payments/sslcommerz',
     createSslcommerzRouter({
@@ -77,6 +91,14 @@ export function createApp({
       clientUrl: config.CLIENT_URL,
     }),
   );
+
+  app.use(createOriginCheck(config.CLIENT_URL));
+  app.use('/api/me', createProfileRouter(authenticate));
+  app.use('/api/settings', createSettingsRouter(isOnlinePaymentEnabled));
+  app.use('/api/categories', createCategoriesRouter());
+  app.use('/api/products', createCatalogueRouter());
+  app.use('/api/cart', createCartRouter(authenticate));
+  app.use('/api/orders', createOrdersRouter({ authenticate, isOnlinePaymentEnabled }));
   app.use('/api/assistant', createAssistantRouter(assistantModel, logger));
   app.use('/api/admin', createAdminRouter({ authenticate, imageStorage }));
 

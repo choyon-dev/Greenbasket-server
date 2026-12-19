@@ -14,6 +14,17 @@ const sslcommerzSchema = z.object({
   API_PUBLIC_URL: z.url().transform((value) => new URL(value).origin),
 });
 
+const googleSchema = z.object({
+  GOOGLE_CLIENT_ID: z.string(),
+  GOOGLE_CLIENT_SECRET: z.string(),
+});
+
+const brevoSchema = z.object({
+  BREVO_API_KEY: z.string(),
+  /** A sender address that is confirmed at Brevo. */
+  EMAIL_FROM: z.email(),
+});
+
 const geminiSchema = z.object({
   GEMINI_API_KEY: z.string(),
   /** Free-tier models change over time, so the name is configuration. */
@@ -27,16 +38,13 @@ const envSchema = z.object({
   CLIENT_URL: z.url().transform((value) => new URL(value).origin),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   MONGODB_URI: z.string().regex(/^mongodb(\+srv)?:\/\//, 'Must be a MongoDB connection string'),
-  FIREBASE_PROJECT_ID: z.string().min(1),
-  FIREBASE_CLIENT_EMAIL: z.email(),
-  // Hosting dashboards usually store the key on one line with literal \n sequences.
-  FIREBASE_PRIVATE_KEY: z
-    .string()
-    .min(1)
-    .transform((value) => value.replaceAll('\\n', '\n')),
+  /** Signs session cookies. Changing it signs everybody out. */
+  BETTER_AUTH_SECRET: z.string().min(32, 'Use at least 32 random characters'),
 });
 
 export type CloudinaryConfig = z.infer<typeof cloudinarySchema>;
+export type BrevoConfig = z.infer<typeof brevoSchema>;
+export type GoogleConfig = z.infer<typeof googleSchema>;
 export type GeminiConfig = z.infer<typeof geminiSchema>;
 export type SslcommerzConfig = z.infer<typeof sslcommerzSchema>;
 
@@ -45,6 +53,8 @@ export type Env = z.infer<typeof envSchema> & {
   cloudinary?: CloudinaryConfig;
   sslcommerz?: SslcommerzConfig;
   gemini?: GeminiConfig;
+  google?: GoogleConfig;
+  brevo?: BrevoConfig;
 };
 
 /** An optional service is configured when any of its secrets is set. Then all of it must be valid. */
@@ -73,13 +83,19 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     ['SSLCOMMERZ_STORE_ID', 'SSLCOMMERZ_STORE_PASSWORD'],
     values,
   );
+  const google = parseOptionalGroup(
+    googleSchema,
+    ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+    values,
+  );
+  const brevo = parseOptionalGroup(brevoSchema, ['BREVO_API_KEY'], values);
   const gemini = parseOptionalGroup(geminiSchema, ['GEMINI_API_KEY'], values);
 
-  if (!env.success || !cloudinary.success || !sslcommerz.success || !gemini.success) {
-    const issues = [env, cloudinary, sslcommerz, gemini].flatMap(
-      (result) => result.error?.issues ?? [],
-    );
-    const problems = issues.map((issue) => `  ${issue.path.join('.')}: ${issue.message}`);
+  const results = [env, cloudinary, sslcommerz, gemini, google, brevo];
+  const problems = results
+    .flatMap((result) => result.error?.issues ?? [])
+    .map((issue) => `  ${issue.path.join('.')}: ${issue.message}`);
+  if (!env.success || problems.length > 0) {
     throw new Error(`Invalid environment variables:\n${problems.join('\n')}`);
   }
 
@@ -88,5 +104,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     cloudinary: cloudinary.data,
     sslcommerz: sslcommerz.data,
     gemini: gemini.data,
+    google: google.data,
+    brevo: brevo.data,
   };
 }

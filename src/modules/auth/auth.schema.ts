@@ -9,8 +9,8 @@ export const passwordSchema = z
   .regex(/[a-z]/, 'Include a lowercase letter.')
   .regex(/\d/, 'Include a number.');
 
-/** Strict on purpose: a submitted role is rejected instead of ignored. */
-export const registerSchema = z.strictObject({
+/** Input of the script that creates the administrator. */
+export const newIdentitySchema = z.strictObject({
   name: nameSchema,
   email: z.email('Enter a valid email address.').max(254).toLowerCase(),
   password: passwordSchema,

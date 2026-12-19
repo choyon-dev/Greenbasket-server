@@ -10,21 +10,14 @@ declare module 'express-serve-static-core' {
   }
 }
 
-function getBearerToken(req: Request): string | undefined {
-  return req.headers.authorization?.match(/^Bearer (\S+)$/i)?.[1];
-}
-
 /**
- * Verifies the token, then loads the profile from our database. Role and status are read on
+ * Checks the session, then loads the profile from our database. Role and status are read on
  * every request, so a deactivated account loses access immediately.
  */
 export function createAuthenticate(identityProvider: IdentityProvider): RequestHandler {
   return async (req, _res, next) => {
-    const token = getBearerToken(req);
-    if (!token) throw unauthorized();
-
-    const identity = await identityProvider.verifyToken(token);
-    if (!identity) throw unauthorized('Your session has expired. Please sign in again.');
+    const identity = await identityProvider.identify(req.headers);
+    if (!identity) throw unauthorized();
 
     const user = await findOrCreateUser(identity);
     if (user.status !== 'active') {

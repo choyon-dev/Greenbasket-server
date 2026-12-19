@@ -13,7 +13,7 @@ export interface DeliveryAddress {
 }
 
 export interface User {
-  firebaseUid: string;
+  authId: string;
   name: string;
   email: string;
   role: UserRole;
@@ -38,7 +38,7 @@ const addressSchema = new Schema<DeliveryAddress>(
 
 const userSchema = new Schema<User>(
   {
-    firebaseUid: { type: String, required: true, unique: true, immutable: true },
+    authId: { type: String, required: true, unique: true, immutable: true },
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     role: { type: String, enum: USER_ROLES, default: 'customer', required: true },

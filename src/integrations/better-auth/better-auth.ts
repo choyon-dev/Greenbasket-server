@@ -1,0 +1,197 @@
+import { mongodbAdapter } from '@better-auth/mongo-adapter';
+import { hash, verify } from '@node-rs/argon2';
+import { betterAuth } from 'better-auth';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { fromNodeHeaders, toNodeHandler } from 'better-auth/node';
+import type { RequestHandler } from 'express';
+import type { MongoClient } from 'mongodb';
+import type { Env } from '../../config/env.js';
+import type { Logger } from '../../config/logger.js';
+import { passwordSchema } from '../../modules/auth/auth.schema.js';
+import type { Identity, IdentityProvider } from '../../modules/auth/identity-provider.js';
+import type { Email, EmailSender } from '../../modules/email/email-sender.js';
+import { nameSchema } from '../../modules/users/user.schema.js';
+import { AUTH_COLLECTIONS, createAuthIndexes } from './auth-collections.js';
+
+const DAY_SECONDS = 24 * 60 * 60;
+
+interface BetterAuthOptions {
+  config: Pick<Env, 'BETTER_AUTH_SECRET' | 'CLIENT_URL' | 'google'>;
+  client: MongoClient;
+  logger: Logger;
+  /** Null when no email can be sent. Password reset and email changes are then unavailable. */
+  emailSender: EmailSender | null;
+}
+
+/** The request field that contains a new password, per route. */
+const NEW_PASSWORD_FIELDS: Record<string, string> = {
+  '/sign-up/email': 'password',
+  '/reset-password': 'newPassword',
+  '/change-password': 'newPassword',
+};
+
+/** Better Auth checks only the length of a password. This adds our other rules. */
+const validateInput = createAuthMiddleware((ctx) => {
+  const body = (ctx.body ?? {}) as Record<string, unknown>;
+  const passwordField = NEW_PASSWORD_FIELDS[ctx.path];
+
+  if (passwordField) {
+    const password = passwordSchema.safeParse(body[passwordField]);
+    if (!password.success) {
+      const message = password.error.issues[0]?.message ?? 'Choose another password.';
+      throw new APIError('BAD_REQUEST', { code: 'WEAK_PASSWORD', message });
+    }
+  }
+  if (ctx.path === '/sign-up/email' && !nameSchema.safeParse(body.name).success) {
+    throw new APIError('BAD_REQUEST', {
+      code: 'INVALID_NAME',
+      message: 'Enter a name with 2 to 80 characters.',
+    });
+  }
+  return Promise.resolve();
+});
+
+function createAuth({ config, client, logger, emailSender }: BetterAuthOptions) {
+  /**
+   * Does not wait for the email service. Otherwise the response time would reveal whether an
+   * account exists, and a failure would break the request.
+   */
+  const sendInBackground = (email: Email): Promise<void> => {
+    emailSender?.send(email).catch((error: unknown) => {
+      logger.error({ err: error }, 'Email could not be sent');
+    });
+    return Promise.resolve();
+  };
+
+  return betterAuth({
+    appName: 'GreenBasket',
+    // The browser reaches the API through the address of the shop, so cookies are first-party.
+    baseURL: config.CLIENT_URL,
+    basePath: '/api/auth',
+    secret: config.BETTER_AUTH_SECRET,
+    trustedOrigins: [config.CLIENT_URL],
+    database: mongodbAdapter(client.db(), { client }),
+
+    user: {
+      modelName: AUTH_COLLECTIONS.users,
+      changeEmail: { enabled: emailSender !== null },
+    },
+    session: {
+      modelName: AUTH_COLLECTIONS.sessions,
+      expiresIn: 7 * DAY_SECONDS,
+      updateAge: DAY_SECONDS,
+    },
+    verification: { modelName: AUTH_COLLECTIONS.verifications },
+    account: { modelName: AUTH_COLLECTIONS.accounts, encryptOAuthTokens: true },
+
+    emailAndPassword: {
+      enabled: true,
+      minPasswordLength: 8,
+      maxPasswordLength: 128,
+      revokeSessionsOnPasswordReset: true,
+      password: {
+        hash: (password) => hash(password),
+        verify: ({ hash: storedHash, password }) => verify(storedHash, password),
+      },
+      ...(emailSender && {
+        sendResetPassword: ({ user, url }) =>
+          sendInBackground({
+            to: user.email,
+            subject: 'Reset your GreenBasket password',
+            text: `Open this link to choose a new password. It works for one hour.\n\n${url}\n\nIf you did not ask for this, you can ignore this email.`,
+          }),
+      }),
+    },
+    ...(emailSender && {
+      emailVerification: {
+        sendOnSignUp: true,
+        sendVerificationEmail: ({ user, url }) =>
+          sendInBackground({
+            to: user.email,
+            subject: 'Confirm your email for GreenBasket',
+            text: `Open this link to confirm your email address.\n\n${url}\n\nIf you did not ask for this, you can ignore this email.`,
+          }),
+      },
+    }),
+    ...(config.google && {
+      socialProviders: {
+        google: {
+          clientId: config.google.GOOGLE_CLIENT_ID,
+          clientSecret: config.google.GOOGLE_CLIENT_SECRET,
+          prompt: 'select_account',
+        },
+      },
+    }),
+
+    hooks: { before: validateInput },
+    // Names and pictures are changed through our own profile route.
+    disabledPaths: ['/update-user'],
+    // Express counts requests, because it knows the real client address.
+    rateLimit: { enabled: false },
+    advanced: { ipAddress: { disableIpTracking: true } },
+    telemetry: { enabled: false },
+    logger: {
+      level: 'warn',
+      // Further arguments may contain personal data, so only the message is kept.
+      log: (level, message) => {
+        logger[level](message);
+      },
+    },
+  });
+}
+
+function toIdentity(user: {
+  id: string;
+  email: string;
+  name: string;
+  image?: string | null;
+}): Identity {
+  return { id: user.id, email: user.email, name: user.name, photoUrl: user.image };
+}
+
+function isEmailTaken(error: unknown): boolean {
+  return error instanceof APIError && !!error.body?.code?.startsWith('USER_ALREADY_EXISTS');
+}
+
+export interface Authentication {
+  identityProvider: IdentityProvider;
+  /** Answers every request below /api/auth. */
+  handler: RequestHandler;
+}
+
+export async function createAuthentication(options: BetterAuthOptions): Promise<Authentication> {
+  const db = options.client.db();
+  await createAuthIndexes(db);
+  const auth = createAuth(options);
+
+  return {
+    handler: toNodeHandler(auth),
+    identityProvider: {
+      async identify(headers) {
+        const session = await auth.api.getSession({
+          headers: fromNodeHeaders(headers),
+          // Only the browser's own session request may extend the cookie.
+          query: { disableRefresh: true },
+        });
+        return session && toIdentity(session.user);
+      },
+
+      async createIdentity(input) {
+        try {
+          const { user } = await auth.api.signUpEmail({ body: input });
+          return toIdentity(user);
+        } catch (error) {
+          if (isEmailTaken(error)) return null;
+          throw error;
+        }
+      },
+
+      async findByEmail(email) {
+        const user = await db
+          .collection<{ email: string; name: string }>(AUTH_COLLECTIONS.users)
+          .findOne({ email: email.toLowerCase() });
+        return user && { id: user._id.toString(), email: user.email, name: user.name };
+      },
+    },
+  };
+}
