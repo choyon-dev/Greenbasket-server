@@ -8,7 +8,10 @@ export const AUTH_COLLECTIONS = {
   verifications: 'authVerifications',
 } as const;
 
-/** Better Auth does not create indexes for MongoDB. Safe to run at every start. */
+/**
+ * Better Auth creates some of these in the background. The server waits for this function instead,
+ * so that no request arrives before emails are unique. Safe to run at every start.
+ */
 export async function createAuthIndexes(db: Db): Promise<void> {
   await Promise.all([
     db.collection(AUTH_COLLECTIONS.users).createIndex({ email: 1 }, { unique: true }),

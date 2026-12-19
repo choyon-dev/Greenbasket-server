@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { z } from 'zod';
-import { connectDatabase, disconnectDatabase } from '../config/database.js';
+import { connectDatabase } from '../config/database.js';
 import { loadEnv } from '../config/env.js';
 import { createLogger } from '../config/logger.js';
 import { createAuthentication } from '../integrations/better-auth/better-auth.js';
@@ -18,21 +18,25 @@ const adminEnvSchema = z
 
 const env = loadEnv();
 const logger = createLogger(env.LOG_LEVEL);
-const input = adminEnvSchema.parse(process.env);
+const input = adminEnvSchema.safeParse(process.env);
+
+if (!input.success) {
+  const problems = input.error.issues.map((issue) => `  ${issue.path.join('.')}: ${issue.message}`);
+  throw new Error(`Please correct the ADMIN_ variables:\n${problems.join('\n')}`);
+}
 
 await connectDatabase(env.MONGODB_URI);
+const { identityProvider } = await createAuthentication({
+  config: env,
+  client: mongoose.connection.getClient(),
+  logger,
+  emailSender: null,
+});
+const admin = await setUpAdmin(identityProvider, input.data, {
+  promoteExisting: process.argv.includes('--promote-existing'),
+});
+logger.info({ userId: admin.id }, 'Administrator is ready');
 
-try {
-  const { identityProvider } = await createAuthentication({
-    config: env,
-    client: mongoose.connection.getClient(),
-    logger,
-    emailSender: null,
-  });
-  const admin = await setUpAdmin(identityProvider, input, {
-    promoteExisting: process.argv.includes('--promote-existing'),
-  });
-  logger.info({ userId: admin.id }, 'Administrator is ready');
-} finally {
-  await disconnectDatabase();
-}
+// Better Auth may still be checking its indexes in the background. Closing the connection under it
+// would print a misleading error, so the process ends instead.
+process.exit(0);
