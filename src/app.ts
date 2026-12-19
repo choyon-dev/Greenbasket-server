@@ -16,6 +16,8 @@ import { createOrdersRouter } from './modules/orders/order.routes.js';
 import { createPaymentsRouter, createPaymentWebhook } from './modules/payments/payment.routes.js';
 import { createCatalogueRouter } from './modules/products/catalogue.routes.js';
 import { createSettingsRouter } from './modules/settings/settings.routes.js';
+import { StaffInvitationService } from './modules/staff/staff-invitation.service.js';
+import { createStaffInvitationsRouter } from './modules/staff/staff.routes.js';
 import { createProfileRouter } from './modules/users/user.routes.js';
 import { createOriginCheck } from './shared/middleware/check-origin.js';
 import { handleError, handleUnknownRoute } from './shared/middleware/error-handler.js';
@@ -55,6 +57,12 @@ export function createApp({
 }: AppDependencies): Express {
   const app = express();
   const authenticate = createAuthenticate(identityProvider);
+  const invitations = new StaffInvitationService({
+    identityProvider,
+    services,
+    logger,
+    clientUrl: config.CLIENT_URL,
+  });
 
   // Needed for correct client IPs, which the rate limiters depend on.
   app.set('trust proxy', config.TRUST_PROXY_HOPS);
@@ -88,10 +96,18 @@ export function createApp({
   app.use('/api/cart', createCartRouter(authenticate));
   app.use('/api/orders', createOrdersRouter({ authenticate, services }));
   app.use('/api/payments', createPaymentsRouter({ authenticate, services, logger }));
+  app.use('/api/staff-invitations', createStaffInvitationsRouter(invitations));
   app.use('/api/assistant', createAssistantRouter(services, logger));
   app.use(
     '/api/admin',
-    createAdminRouter({ authenticate, identityProvider, services, integrations, logger }),
+    createAdminRouter({
+      authenticate,
+      identityProvider,
+      services,
+      integrations,
+      invitations,
+      logger,
+    }),
   );
 
   app.use(handleUnknownRoute);

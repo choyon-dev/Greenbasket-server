@@ -4,7 +4,7 @@ import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { fromNodeHeaders, toNodeHandler } from 'better-auth/node';
 import type { RequestHandler } from 'express';
-import type { MongoClient } from 'mongodb';
+import { ObjectId, type MongoClient } from 'mongodb';
 import type { Env } from '../../config/env.js';
 import type { Logger } from '../../config/logger.js';
 import { passwordSchema } from '../../modules/auth/auth.schema.js';
@@ -220,6 +220,12 @@ export async function createAuthentication(options: BetterAuthOptions): Promise<
           .collection<{ email: string; name: string }>(AUTH_COLLECTIONS.users)
           .findOne({ email: email.toLowerCase() });
         return user && { id: user._id.toString(), email: user.email, name: user.name };
+      },
+
+      async endSessions(identityId) {
+        await db
+          .collection(AUTH_COLLECTIONS.sessions)
+          .deleteMany({ userId: new ObjectId(identityId) });
       },
     },
   };

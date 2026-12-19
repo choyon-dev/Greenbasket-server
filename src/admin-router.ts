@@ -3,6 +3,7 @@ import type { Logger } from './config/logger.js';
 import { createAdminCategoriesRouter } from './modules/categories/category.routes.js';
 import { createAdminCustomersRouter } from './modules/customers/customer-admin.routes.js';
 import { createAdminDashboardRouter } from './modules/dashboard/dashboard.routes.js';
+import { createAdminActivityRouter } from './modules/activity/activity.routes.js';
 import type { IdentityProvider } from './modules/auth/identity-provider.js';
 import { createAdminIntegrationsRouter } from './modules/integrations/integration.routes.js';
 import type { IntegrationService } from './modules/integrations/integration.service.js';
@@ -12,6 +13,8 @@ import { createAdminOrdersRouter } from './modules/orders/order-admin.routes.js'
 import { createAdminPaymentsRouter } from './modules/payments/payment-admin.routes.js';
 import { createAdminProductsRouter } from './modules/products/product-admin.routes.js';
 import { createAdminSettingsRouter } from './modules/settings/settings.routes.js';
+import { createAdminStaffRouter } from './modules/staff/staff.routes.js';
+import type { StaffInvitationService } from './modules/staff/staff-invitation.service.js';
 import { checkAdminAccess } from './modules/staff/admin-access.js';
 import { createUploadsRouter } from './modules/uploads/uploads.routes.js';
 
@@ -20,6 +23,7 @@ interface AdminRouterOptions {
   identityProvider: IdentityProvider;
   services: Services;
   integrations: IntegrationService;
+  invitations: StaffInvitationService;
   logger: Logger;
 }
 
@@ -29,19 +33,25 @@ export function createAdminRouter({
   identityProvider,
   services,
   integrations,
+  invitations,
   logger,
 }: AdminRouterOptions): Router {
   const router = Router();
 
   router.use(authenticate, checkAdminAccess);
-  router.use('/categories', createAdminCategoriesRouter());
-  router.use('/customers', createAdminCustomersRouter());
+  router.use('/activity', createAdminActivityRouter());
+  router.use('/categories', createAdminCategoriesRouter(logger));
+  router.use('/customers', createAdminCustomersRouter(logger));
   router.use('/dashboard', createAdminDashboardRouter());
-  router.use('/integrations', createAdminIntegrationsRouter(integrations, identityProvider));
+  router.use(
+    '/integrations',
+    createAdminIntegrationsRouter(integrations, identityProvider, logger),
+  );
   router.use('/orders', createAdminOrdersRouter());
   router.use('/payments', createAdminPaymentsRouter(services, logger));
-  router.use('/products', createAdminProductsRouter(), createAdminInventoryRouter());
-  router.use('/settings', createAdminSettingsRouter());
+  router.use('/products', createAdminProductsRouter(logger), createAdminInventoryRouter());
+  router.use('/settings', createAdminSettingsRouter(logger));
+  router.use('/staff', createAdminStaffRouter(invitations, identityProvider));
   router.use('/uploads', createUploadsRouter(services));
 
   return router;

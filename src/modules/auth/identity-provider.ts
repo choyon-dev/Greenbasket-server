@@ -23,4 +23,6 @@ export interface IdentityProvider {
   /** Returns null when the email is already registered. */
   createIdentity(input: NewIdentity): Promise<Identity | null>;
   findByEmail(email: string): Promise<Identity | null>;
+  /** Signs the person out on every device. */
+  endSessions(identityId: string): Promise<void>;
 }

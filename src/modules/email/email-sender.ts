@@ -8,5 +8,7 @@ export interface Email {
 
 /** Boundary around the email service. */
 export interface EmailSender {
+  /** True when emails only appear in the log of a developer. */
+  readonly isSimulated?: boolean;
   send(email: Email): Promise<void>;
 }

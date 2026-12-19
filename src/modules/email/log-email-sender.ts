@@ -7,6 +7,7 @@ import type { EmailSender } from './email-sender.js';
  */
 export function createLogEmailSender(logger: Logger): EmailSender {
   return {
+    isSimulated: true,
     send(email) {
       logger.info({ email }, 'Email (not sent, development only)');
       return Promise.resolve();
