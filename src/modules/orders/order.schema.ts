@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { paginationFields } from '../../shared/validation/common-schemas.js';
+import { objectIdSchema, paginationFields } from '../../shared/validation/common-schemas.js';
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from '../payments/payment.model.js';
 import { addressSchema, nameSchema, phoneSchema } from '../users/user.schema.js';
 import { ORDER_STATUSES } from './order-status.js';
@@ -46,6 +46,7 @@ export const adminOrderQuerySchema = z
     ...paginationFields,
     /** Order number, or the customer's name, phone or email. */
     search: z.string().trim().max(100).default(''),
+    customerId: objectIdSchema.optional(),
     status: z.enum(ORDER_STATUSES).optional(),
     paymentMethod: z.enum(PAYMENT_METHODS).optional(),
     paymentStatus: z.enum(PAYMENT_STATUSES).optional(),

@@ -24,7 +24,7 @@ function getDateFilter({ from, to }: AdminOrderQuery): QueryFilter<Order> {
 }
 
 export function searchOrders(query: AdminOrderQuery): Promise<Page<OrderDocument>> {
-  const { search, status, paymentMethod, paymentStatus } = query;
+  const { search, customerId, status, paymentMethod, paymentStatus } = query;
   const filter: QueryFilter<Order> = {
     ...createSearchFilter<Order>(search, [
       'orderNumber',
@@ -33,6 +33,7 @@ export function searchOrders(query: AdminOrderQuery): Promise<Page<OrderDocument
       'delivery.phone',
     ]),
     ...getDateFilter(query),
+    ...(customerId && { customerId }),
     ...(status && { status }),
     ...(paymentMethod && { paymentMethod }),
     ...(paymentStatus && { paymentStatus }),

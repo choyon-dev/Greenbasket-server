@@ -1,6 +1,8 @@
 import { Router, type RequestHandler } from 'express';
 import { requireRole } from './modules/auth/authenticate.js';
 import { createAdminCategoriesRouter } from './modules/categories/category.routes.js';
+import { createAdminCustomersRouter } from './modules/customers/customer-admin.routes.js';
+import { createAdminDashboardRouter } from './modules/dashboard/dashboard.routes.js';
 import { createAdminInventoryRouter } from './modules/inventory/inventory.routes.js';
 import { createAdminOrdersRouter } from './modules/orders/order-admin.routes.js';
 import { createAdminPaymentsRouter } from './modules/payments/payment-admin.routes.js';
@@ -20,6 +22,8 @@ export function createAdminRouter({ authenticate, imageStorage }: AdminRouterOpt
 
   router.use(authenticate, requireRole('admin'));
   router.use('/categories', createAdminCategoriesRouter());
+  router.use('/customers', createAdminCustomersRouter());
+  router.use('/dashboard', createAdminDashboardRouter());
   router.use('/orders', createAdminOrdersRouter());
   router.use('/payments', createAdminPaymentsRouter());
   router.use('/products', createAdminProductsRouter(), createAdminInventoryRouter());
