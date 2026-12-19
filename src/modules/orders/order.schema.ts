@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { paginationFields } from '../../shared/validation/common-schemas.js';
+import { PAYMENT_METHODS, PAYMENT_STATUSES } from '../payments/payment.model.js';
 import { addressSchema, nameSchema, phoneSchema } from '../users/user.schema.js';
 import { ORDER_STATUSES } from './order-status.js';
 
@@ -40,4 +41,22 @@ export const adminCancelSchema = z.strictObject({ reason: reasonSchema });
 
 export const customerCancelSchema = z.strictObject({ reason: reasonSchema.optional() });
 
+export const adminOrderQuerySchema = z
+  .object({
+    ...paginationFields,
+    /** Order number, or the customer's name, phone or email. */
+    search: z.string().trim().max(100).default(''),
+    status: z.enum(ORDER_STATUSES).optional(),
+    paymentMethod: z.enum(PAYMENT_METHODS).optional(),
+    paymentStatus: z.enum(PAYMENT_STATUSES).optional(),
+    /** Days in Dhaka, as YYYY-MM-DD. Both are included. */
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+  })
+  .refine(({ from, to }) => !from || !to || from <= to, {
+    path: ['from'],
+    message: 'The first day cannot be after the last day.',
+  });
+
+export type AdminOrderQuery = z.infer<typeof adminOrderQuerySchema>;
 export type PlaceOrderInput = z.infer<typeof placeOrderSchema>;

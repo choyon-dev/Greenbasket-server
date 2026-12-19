@@ -1,0 +1,85 @@
+import mongoose, { type QueryFilter, type Types } from 'mongoose';
+import { conflict, notFound } from '../../shared/errors/app-error.js';
+import type { Page } from '../../shared/http/pagination.js';
+import { createSearchFilter } from '../../shared/text/search.js';
+import { startOfDhakaDay } from '../../shared/time/dhaka-time.js';
+import { PaymentModel } from '../payments/payment.model.js';
+import { describeOrder, findOrders } from './order-query.service.js';
+import { OrderModel, type Order, type OrderDocument } from './order.model.js';
+import type { AdminOrderQuery } from './order.schema.js';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function getDateFilter({ from, to }: AdminOrderQuery): QueryFilter<Order> {
+  if (!from && !to) return {};
+  return {
+    createdAt: {
+      ...(from && { $gte: startOfDhakaDay(from) }),
+      // The last day is included.
+      ...(to && { $lt: new Date(startOfDhakaDay(to).getTime() + DAY_MS) }),
+    },
+  };
+}
+
+export function searchOrders(query: AdminOrderQuery): Promise<Page<OrderDocument>> {
+  const { search, status, paymentMethod, paymentStatus } = query;
+  const filter: QueryFilter<Order> = {
+    ...createSearchFilter<Order>(search, [
+      'orderNumber',
+      'customerEmail',
+      'delivery.name',
+      'delivery.phone',
+    ]),
+    ...getDateFilter(query),
+    ...(status && { status }),
+    ...(paymentMethod && { paymentMethod }),
+    ...(paymentStatus && { paymentStatus }),
+  };
+  return findOrders(filter, query);
+}
+
+export async function getOrderForAdmin(orderId: string): Promise<OrderDocument> {
+  const order = await OrderModel.findById(orderId);
+  if (!order) throw notFound('This order does not exist.');
+  return order;
+}
+
+/** Records cash that was received. Delivery never does this by itself. */
+export function collectCash(orderId: string, adminId: Types.ObjectId): Promise<OrderDocument> {
+  return mongoose.connection.transaction(async (session) => {
+    const order = await OrderModel.findOneAndUpdate(
+      { _id: orderId, paymentMethod: 'cod', status: 'delivered', paymentStatus: 'unpaid' },
+      { paymentStatus: 'paid' },
+      { returnDocument: 'after', session },
+    );
+    if (!order) {
+      await getOrderForAdmin(orderId);
+      throw conflict(
+        'Cash can be recorded once, for a delivered Cash on Delivery order.',
+        'CASH_NOT_COLLECTABLE',
+      );
+    }
+
+    await PaymentModel.updateOne(
+      { orderId: order._id, provider: 'cod' },
+      { status: 'paid', paidAt: new Date(), recordedBy: adminId },
+      { session },
+    ).orFail();
+    return order;
+  });
+}
+
+/** Adds what only the administrator may see. */
+export async function describeOrderForAdmin(order: OrderDocument) {
+  return {
+    ...(await describeOrder(order)),
+    customerId: order.customerId.toString(),
+    customerEmail: order.customerEmail,
+    statusHistory: order.statusHistory.map(({ status, changedAt, changedBy, reason }) => ({
+      status,
+      changedAt,
+      changedBy: changedBy?.toString() ?? null,
+      reason,
+    })),
+  };
+}

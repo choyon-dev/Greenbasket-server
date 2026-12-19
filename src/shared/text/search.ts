@@ -10,7 +10,8 @@ function escapeRegExp(text: string): string {
  */
 export function createSearchFilter<T>(
   search: string,
-  fields: (keyof T & string)[],
+  /** Field names; a dot reaches into a nested object. */
+  fields: ((keyof T & string) | `${keyof T & string}.${string}`)[],
 ): QueryFilter<T> {
   const words = search.split(/\s+/).filter(Boolean);
   if (words.length === 0) return {};
