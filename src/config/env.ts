@@ -14,6 +14,12 @@ const sslcommerzSchema = z.object({
   API_PUBLIC_URL: z.url().transform((value) => new URL(value).origin),
 });
 
+const geminiSchema = z.object({
+  GEMINI_API_KEY: z.string(),
+  /** Free-tier models change over time, so the name is configuration. */
+  GEMINI_MODEL: z.string(),
+});
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(5000),
@@ -31,12 +37,14 @@ const envSchema = z.object({
 });
 
 export type CloudinaryConfig = z.infer<typeof cloudinarySchema>;
+export type GeminiConfig = z.infer<typeof geminiSchema>;
 export type SslcommerzConfig = z.infer<typeof sslcommerzSchema>;
 
 export type Env = z.infer<typeof envSchema> & {
   /** These are undefined when the feature is not configured. */
   cloudinary?: CloudinaryConfig;
   sslcommerz?: SslcommerzConfig;
+  gemini?: GeminiConfig;
 };
 
 /** An optional service is configured when any of its secrets is set. Then all of it must be valid. */
@@ -65,12 +73,20 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     ['SSLCOMMERZ_STORE_ID', 'SSLCOMMERZ_STORE_PASSWORD'],
     values,
   );
+  const gemini = parseOptionalGroup(geminiSchema, ['GEMINI_API_KEY'], values);
 
-  if (!env.success || !cloudinary.success || !sslcommerz.success) {
-    const issues = [env, cloudinary, sslcommerz].flatMap((result) => result.error?.issues ?? []);
+  if (!env.success || !cloudinary.success || !sslcommerz.success || !gemini.success) {
+    const issues = [env, cloudinary, sslcommerz, gemini].flatMap(
+      (result) => result.error?.issues ?? [],
+    );
     const problems = issues.map((issue) => `  ${issue.path.join('.')}: ${issue.message}`);
     throw new Error(`Invalid environment variables:\n${problems.join('\n')}`);
   }
 
-  return { ...env.data, cloudinary: cloudinary.data, sslcommerz: sslcommerz.data };
+  return {
+    ...env.data,
+    cloudinary: cloudinary.data,
+    sslcommerz: sslcommerz.data,
+    gemini: gemini.data,
+  };
 }

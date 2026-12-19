@@ -5,6 +5,8 @@ import { pinoHttp } from 'pino-http';
 import { createAdminRouter } from './admin-router.js';
 import type { Env } from './config/env.js';
 import type { Logger } from './config/logger.js';
+import type { AssistantModel } from './modules/assistant/assistant-model.js';
+import { createAssistantRouter } from './modules/assistant/assistant.routes.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createAuthenticate } from './modules/auth/authenticate.js';
 import type { IdentityProvider } from './modules/auth/identity-provider.js';
@@ -29,6 +31,8 @@ export interface AppDependencies {
   imageStorage: ImageStorage | null;
   /** Null when only Cash on Delivery is offered. */
   paymentGateway: PaymentGateway | null;
+  /** Null when the shopping assistant is not configured. */
+  assistantModel: AssistantModel | null;
 }
 
 /** Builds the HTTP app without opening a port or a connection, so tests can create their own. */
@@ -38,6 +42,7 @@ export function createApp({
   identityProvider,
   imageStorage,
   paymentGateway,
+  assistantModel,
 }: AppDependencies): Express {
   const app = express();
   const authenticate = createAuthenticate(identityProvider);
@@ -72,6 +77,7 @@ export function createApp({
       clientUrl: config.CLIENT_URL,
     }),
   );
+  app.use('/api/assistant', createAssistantRouter(assistantModel, logger));
   app.use('/api/admin', createAdminRouter({ authenticate, imageStorage }));
 
   app.use(handleUnknownRoute);

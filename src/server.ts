@@ -4,6 +4,7 @@ import { loadEnv } from './config/env.js';
 import { createLogger } from './config/logger.js';
 import { createCloudinaryImageStorage } from './integrations/cloudinary/cloudinary-image-storage.js';
 import { createFirebaseIdentityProvider } from './integrations/firebase/firebase-identity-provider.js';
+import { createGeminiAssistantModel } from './integrations/gemini/gemini-assistant-model.js';
 import { createSslcommerzGateway } from './integrations/sslcommerz/sslcommerz-gateway.js';
 import { cleanUpPayments } from './modules/payments/expiry.service.js';
 import { repeat } from './shared/jobs/repeat.js';
@@ -22,6 +23,7 @@ const app = createApp({
   identityProvider: createFirebaseIdentityProvider(env),
   imageStorage: env.cloudinary ? createCloudinaryImageStorage(env.cloudinary) : null,
   paymentGateway,
+  assistantModel: env.gemini ? createGeminiAssistantModel(env.gemini) : null,
 });
 
 await connectDatabase(env.MONGODB_URI);
