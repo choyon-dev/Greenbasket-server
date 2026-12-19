@@ -1,4 +1,5 @@
 import { model, Schema, type HydratedDocument } from 'mongoose';
+import { STAFF_TYPES, type StaffType } from '../staff/permissions.js';
 
 export const USER_ROLES = ['customer', 'admin'] as const;
 export const USER_STATUSES = ['active', 'inactive'] as const;
@@ -17,6 +18,8 @@ export interface User {
   name: string;
   email: string;
   role: UserRole;
+  /** What an administrator may do. Always null for customers. */
+  staffType: StaffType | null;
   status: UserStatus;
   phone?: string | null;
   photoUrl?: string | null;
@@ -42,6 +45,7 @@ const userSchema = new Schema<User>(
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     role: { type: String, enum: USER_ROLES, default: 'customer', required: true },
+    staffType: { type: String, enum: [...STAFF_TYPES, null], default: null },
     status: { type: String, enum: USER_STATUSES, default: 'active', required: true },
     phone: String,
     photoUrl: String,

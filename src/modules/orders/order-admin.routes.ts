@@ -9,6 +9,7 @@ import {
   searchOrders,
 } from './order-admin.service.js';
 import { advanceOrder, cancelOrder } from './order-lifecycle.service.js';
+import { countOrders } from './order-statistics.service.js';
 import { toAdminOrderSummary } from './order.mapper.js';
 import { adminCancelSchema, adminOrderQuerySchema, changeStatusSchema } from './order.schema.js';
 
@@ -22,6 +23,10 @@ export function createAdminOrdersRouter(): Router {
       items: items.map(toAdminOrderSummary),
       totalItems,
     });
+  });
+
+  router.get('/counts', async (_req, res) => {
+    sendData(res, await countOrders());
   });
 
   router.get('/:id', async (req, res) => {

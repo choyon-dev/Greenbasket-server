@@ -1,6 +1,5 @@
 import { Router, type RequestHandler } from 'express';
 import type { Logger } from './config/logger.js';
-import { requireRole } from './modules/auth/authenticate.js';
 import { createAdminCategoriesRouter } from './modules/categories/category.routes.js';
 import { createAdminCustomersRouter } from './modules/customers/customer-admin.routes.js';
 import { createAdminDashboardRouter } from './modules/dashboard/dashboard.routes.js';
@@ -13,6 +12,7 @@ import { createAdminOrdersRouter } from './modules/orders/order-admin.routes.js'
 import { createAdminPaymentsRouter } from './modules/payments/payment-admin.routes.js';
 import { createAdminProductsRouter } from './modules/products/product-admin.routes.js';
 import { createAdminSettingsRouter } from './modules/settings/settings.routes.js';
+import { checkAdminAccess } from './modules/staff/admin-access.js';
 import { createUploadsRouter } from './modules/uploads/uploads.routes.js';
 
 interface AdminRouterOptions {
@@ -23,7 +23,7 @@ interface AdminRouterOptions {
   logger: Logger;
 }
 
-/** Every administrator route is mounted here, behind one identity and role check. */
+/** Every administrator route is mounted here, behind one check of identity and permission. */
 export function createAdminRouter({
   authenticate,
   identityProvider,
@@ -33,7 +33,7 @@ export function createAdminRouter({
 }: AdminRouterOptions): Router {
   const router = Router();
 
-  router.use(authenticate, requireRole('admin'));
+  router.use(authenticate, checkAdminAccess);
   router.use('/categories', createAdminCategoriesRouter());
   router.use('/customers', createAdminCustomersRouter());
   router.use('/dashboard', createAdminDashboardRouter());

@@ -1,6 +1,7 @@
 import { conflict } from '../../shared/errors/app-error.js';
 import { isDuplicateKeyError } from '../../shared/errors/mongo-errors.js';
 import type { Identity } from '../auth/identity-provider.js';
+import { getPermissions } from '../staff/permissions.js';
 import { UserModel, type UserDocument } from './user.model.js';
 import type { UpdateProfileInput } from './user.schema.js';
 
@@ -57,6 +58,8 @@ export function toProfile(user: UserDocument) {
     name: user.name,
     email: user.email,
     role: user.role,
+    staffType: user.staffType,
+    permissions: getPermissions(user),
     phone: user.phone ?? null,
     photoUrl: user.photoUrl ?? null,
     address: user.address

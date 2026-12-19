@@ -1,11 +1,11 @@
-import { Router, type Request } from 'express';
+import { Router } from 'express';
 import { z } from 'zod';
 import { INTEGRATION_NAMES } from '../../config/integration-schemas.js';
-import { AppError } from '../../shared/errors/app-error.js';
 import { sendData, sendPage } from '../../shared/http/responses.js';
 import { createRateLimiter } from '../../shared/middleware/rate-limit.js';
 import { paginationFields } from '../../shared/validation/common-schemas.js';
 import { getCurrentUser } from '../auth/authenticate.js';
+import { confirmPassword } from '../auth/confirm-password.js';
 import type { IdentityProvider } from '../auth/identity-provider.js';
 import type { IntegrationService } from './integration.service.js';
 
@@ -33,13 +33,6 @@ export function createAdminIntegrationsRouter(
   const router = Router();
   const limitChanges = createRateLimiter({ windowMinutes: 15, limit: 20 });
 
-  async function confirmPassword(req: Request, password: string): Promise<void> {
-    if (await identityProvider.verifyPassword(req.headers, password)) return;
-    throw new AppError(403, 'WRONG_PASSWORD', 'Your password is not correct.', [
-      { field: 'password', message: 'Your password is not correct.' },
-    ]);
-  }
-
   router.get('/', async (_req, res) => {
     sendData(res, await integrations.list());
   });
@@ -57,14 +50,14 @@ export function createAdminIntegrationsRouter(
   router.put('/:name', limitChanges, async (req, res) => {
     const { name } = paramsSchema.parse(req.params);
     const { password, ...request } = saveSchema.parse(req.body);
-    await confirmPassword(req, password);
+    await confirmPassword(identityProvider, req, password);
     sendData(res, await integrations.save(name, request, getCurrentUser(req)._id));
   });
 
   router.delete('/:name', limitChanges, async (req, res) => {
     const { name } = paramsSchema.parse(req.params);
     const { password, acceptsOpenPayments } = removeSchema.parse(req.body);
-    await confirmPassword(req, password);
+    await confirmPassword(identityProvider, req, password);
     sendData(res, await integrations.remove(name, acceptsOpenPayments, getCurrentUser(req)._id));
   });
 

@@ -12,6 +12,7 @@ import { IntegrationStore } from './modules/integrations/integration-store.js';
 import { IntegrationService } from './modules/integrations/integration.service.js';
 import { cleanUpPayments } from './modules/payments/expiry.service.js';
 import { getStoreName } from './modules/settings/settings.service.js';
+import { ensureOwnerExists } from './modules/staff/first-owner.js';
 import { repeat } from './shared/jobs/repeat.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -21,6 +22,7 @@ const env = loadEnv();
 const logger = createLogger(env.LOG_LEVEL);
 
 await connectDatabase(env.MONGODB_URI);
+await ensureOwnerExists();
 
 const store = new IntegrationStore({ env, logger });
 const services = createLiveServices({

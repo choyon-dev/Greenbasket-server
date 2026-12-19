@@ -1,7 +1,9 @@
 import { Router } from 'express';
+import { forbidden } from '../../shared/errors/app-error.js';
 import { sendData, sendPage } from '../../shared/http/responses.js';
 import { parseIdParam } from '../../shared/validation/common-schemas.js';
 import { getCurrentUser } from '../auth/authenticate.js';
+import { hasPermission } from '../staff/permissions.js';
 import {
   archiveProduct,
   createProduct,
@@ -27,7 +29,11 @@ export function createAdminProductsRouter(): Router {
 
   router.post('/', async (req, res) => {
     const input = createProductSchema.parse(req.body);
-    const product = await createProduct(input, getCurrentUser(req)._id);
+    const user = getCurrentUser(req);
+    if (input.stock > 0 && !hasPermission(user, 'stock.edit')) {
+      throw forbidden('You may create products, but not change the stock.');
+    }
+    const product = await createProduct(input, user._id);
     sendData(res, toAdminProduct(product), 201);
   });
 

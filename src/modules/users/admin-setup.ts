@@ -7,7 +7,7 @@ interface AdminSetupOptions {
   promoteExisting: boolean;
 }
 
-/** Creates the administrator. Only the server-side seed script calls this; no route does. */
+/** Creates an owner of the store. Only the server-side seed script calls this; no route does. */
 export async function setUpAdmin(
   identityProvider: IdentityProvider,
   input: NewIdentity,
@@ -26,6 +26,7 @@ export async function setUpAdmin(
 
   const user = await findOrCreateUser(identity);
   user.role = 'admin';
+  user.staffType = 'owner';
   user.status = 'active';
   return user.save();
 }
