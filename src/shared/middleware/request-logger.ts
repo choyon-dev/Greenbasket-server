@@ -9,6 +9,11 @@ interface SerializedRequest {
   raw: Request;
 }
 
+/** The link of a password reset email contains its secret token in the path. */
+function getSafePath(url: string): string | undefined {
+  return url.split('?')[0]?.replace(/(\/reset-password\/)[^/]+/, '$1[redacted]');
+}
+
 /**
  * Logs what is needed to follow a request. Query values and headers are left out, because they
  * can contain emails, phone numbers and tokens.
@@ -20,7 +25,7 @@ export function createRequestLogger(logger: Logger): RequestHandler {
       req: ({ id, method, url, raw }: SerializedRequest) => ({
         id,
         method,
-        path: url.split('?')[0],
+        path: getSafePath(url),
         ip: raw.ip,
       }),
       res: ({ statusCode }: { statusCode: number }) => ({ statusCode }),
