@@ -1,6 +1,10 @@
 import { Router } from 'express';
+import type { Logger } from '../../config/logger.js';
 import { sendData } from '../../shared/http/responses.js';
 import { parseIdParam } from '../../shared/validation/common-schemas.js';
+import { noteActivity } from '../activity/activity.service.js';
+import { asText, asYesNo, describeChanges } from '../activity/describe-changes.js';
+import { getCurrentUser } from '../auth/authenticate.js';
 import { createCategorySchema, updateCategorySchema } from './category.schema.js';
 import {
   createCategory,
@@ -11,6 +15,13 @@ import {
   toPublicCategory,
   updateCategory,
 } from './category.service.js';
+
+const LOGGED_FIELDS = {
+  name: { label: 'Name', format: asText },
+  slug: { label: 'Web address', format: asText },
+  imageUrl: { label: 'Image' },
+  isActive: { label: 'Show in the shop', format: asYesNo },
+};
 
 export function createCategoriesRouter(): Router {
   const router = Router();
@@ -23,7 +34,7 @@ export function createCategoriesRouter(): Router {
   return router;
 }
 
-export function createAdminCategoriesRouter(): Router {
+export function createAdminCategoriesRouter(logger: Logger): Router {
   const router = Router();
 
   router.get('/', async (_req, res) => {
@@ -33,17 +44,36 @@ export function createAdminCategoriesRouter(): Router {
 
   router.post('/', async (req, res) => {
     const input = createCategorySchema.parse(req.body);
-    sendData(res, toAdminCategory(await createCategory(input)), 201);
+    const category = await createCategory(input);
+    await noteActivity(
+      { actorId: getCurrentUser(req)._id, action: 'category.created', target: category.name },
+      logger,
+    );
+    sendData(res, toAdminCategory(category), 201);
   });
 
   router.patch('/:id', async (req, res) => {
     const id = parseIdParam(req);
     const input = updateCategorySchema.parse(req.body);
-    sendData(res, toAdminCategory(await updateCategory(id, input)));
+    const { before, after } = await updateCategory(id, input);
+    await noteActivity(
+      {
+        actorId: getCurrentUser(req)._id,
+        action: 'category.updated',
+        target: after.name,
+        changes: describeChanges(toAdminCategory(before), toAdminCategory(after), LOGGED_FIELDS),
+      },
+      logger,
+    );
+    sendData(res, toAdminCategory(after));
   });
 
   router.delete('/:id', async (req, res) => {
-    await deleteCategory(parseIdParam(req));
+    const { name } = await deleteCategory(parseIdParam(req));
+    await noteActivity(
+      { actorId: getCurrentUser(req)._id, action: 'category.deleted', target: name },
+      logger,
+    );
     res.status(204).end();
   });
 

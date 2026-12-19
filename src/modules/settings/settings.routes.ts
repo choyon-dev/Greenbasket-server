@@ -1,5 +1,9 @@
 import { Router } from 'express';
+import type { Logger } from '../../config/logger.js';
 import { sendData } from '../../shared/http/responses.js';
+import { noteActivity } from '../activity/activity.service.js';
+import { asTaka, asText, describeChanges } from '../activity/describe-changes.js';
+import { getCurrentUser } from '../auth/authenticate.js';
 import type { Services } from '../integrations/services.js';
 import { updateSettingsSchema } from './settings.schema.js';
 import {
@@ -38,7 +42,21 @@ export function createSettingsRouter({
   return router;
 }
 
-export function createAdminSettingsRouter(): Router {
+const LOGGED_FIELDS = {
+  storeName: { label: 'Store name', format: asText },
+  logoUrl: { label: 'Logo' },
+  contact: { label: 'Contact' },
+  businessHours: { label: 'Opening hours', format: asText },
+  supportInfo: { label: 'Help for customers' },
+  socialLinks: { label: 'Social media' },
+  deliveryCharge: { label: 'Delivery charge', format: asTaka },
+  freeDeliveryThreshold: { label: 'Free delivery from', format: asTaka },
+  deliveryAreas: { label: 'Delivery areas' },
+  deliveryNote: { label: 'Note about delivery' },
+  defaultLowStockThreshold: { label: 'Low stock from', format: asText },
+};
+
+export function createAdminSettingsRouter(logger: Logger): Router {
   const router = Router();
 
   router.get('/', async (_req, res) => {
@@ -47,7 +65,18 @@ export function createAdminSettingsRouter(): Router {
 
   router.patch('/', async (req, res) => {
     const input = updateSettingsSchema.parse(req.body);
-    sendData(res, toAdminSettings(await updateSettings(input)));
+    const before = toAdminSettings(await getSettings());
+    const settings = toAdminSettings(await updateSettings(input));
+    await noteActivity(
+      {
+        actorId: getCurrentUser(req)._id,
+        action: 'settings.updated',
+        target: settings.storeName,
+        changes: describeChanges(before, settings, LOGGED_FIELDS),
+      },
+      logger,
+    );
+    sendData(res, settings);
   });
 
   return router;

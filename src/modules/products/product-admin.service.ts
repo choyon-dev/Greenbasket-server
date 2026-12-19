@@ -109,8 +109,8 @@ export async function updateProduct(
 }
 
 /** Products are never removed, because orders and stock records refer to them. */
-export async function archiveProduct(id: string): Promise<void> {
+export async function archiveProduct(id: string): Promise<ProductDocument> {
   const product = await getProductForAdmin(id);
   product.archivedAt ??= new Date();
-  await product.save();
+  return product.save();
 }

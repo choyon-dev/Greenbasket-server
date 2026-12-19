@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { INTEGRATION_NAMES } from '../../config/integration-schemas.js';
+import type { Logger } from '../../config/logger.js';
 import { sendData, sendPage } from '../../shared/http/responses.js';
 import { createRateLimiter } from '../../shared/middleware/rate-limit.js';
 import { paginationFields } from '../../shared/validation/common-schemas.js';
+import { noteActivity } from '../activity/activity.service.js';
 import { getCurrentUser } from '../auth/authenticate.js';
 import { confirmPassword } from '../auth/confirm-password.js';
 import type { IdentityProvider } from '../auth/identity-provider.js';
@@ -29,6 +31,7 @@ const removeSchema = z.strictObject(confirmationSchema);
 export function createAdminIntegrationsRouter(
   integrations: IntegrationService,
   identityProvider: IdentityProvider,
+  logger: Logger,
 ): Router {
   const router = Router();
   const limitChanges = createRateLimiter({ windowMinutes: 15, limit: 20 });
@@ -51,14 +54,20 @@ export function createAdminIntegrationsRouter(
     const { name } = paramsSchema.parse(req.params);
     const { password, ...request } = saveSchema.parse(req.body);
     await confirmPassword(identityProvider, req, password);
-    sendData(res, await integrations.save(name, request, getCurrentUser(req)._id));
+    const actorId = getCurrentUser(req)._id;
+    const saved = await integrations.save(name, request, actorId);
+    await noteActivity({ actorId, action: 'integration.saved', target: saved.title }, logger);
+    sendData(res, saved);
   });
 
   router.delete('/:name', limitChanges, async (req, res) => {
     const { name } = paramsSchema.parse(req.params);
     const { password, acceptsOpenPayments } = removeSchema.parse(req.body);
     await confirmPassword(identityProvider, req, password);
-    sendData(res, await integrations.remove(name, acceptsOpenPayments, getCurrentUser(req)._id));
+    const actorId = getCurrentUser(req)._id;
+    const removed = await integrations.remove(name, acceptsOpenPayments, actorId);
+    await noteActivity({ actorId, action: 'integration.removed', target: removed.title }, logger);
+    sendData(res, removed);
   });
 
   router.post('/:name/test', limitChanges, async (req, res) => {

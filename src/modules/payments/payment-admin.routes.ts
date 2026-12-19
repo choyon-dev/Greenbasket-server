@@ -2,6 +2,8 @@ import { Router } from 'express';
 import type { Logger } from '../../config/logger.js';
 import { sendData, sendPage } from '../../shared/http/responses.js';
 import { parseIdParam } from '../../shared/validation/common-schemas.js';
+import { noteActivity } from '../activity/activity.service.js';
+import { asTaka } from '../activity/describe-changes.js';
 import { getCurrentUser } from '../auth/authenticate.js';
 import { listPayments, refundPayment } from './payment-admin.service.js';
 import { requireService, type Services } from '../integrations/services.js';
@@ -24,6 +26,17 @@ export function createAdminPaymentsRouter(services: Services, logger: Logger): R
       'Set up Stripe under Integrations first.',
     );
     const payment = await refundPayment(gateway, logger, id, getCurrentUser(req)._id);
+    if (payment.refundStatus === 'completed') {
+      await noteActivity(
+        {
+          actorId: getCurrentUser(req)._id,
+          action: 'payment.refunded',
+          target: payment.transactionId,
+          changes: [{ label: 'Amount', from: null, to: asTaka(payment.amount) }],
+        },
+        logger,
+      );
+    }
     sendData(res, toAdminPayment(payment));
   });
 

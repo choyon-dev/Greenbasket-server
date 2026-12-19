@@ -17,21 +17,27 @@ export function createCategory(input: CreateCategoryInput): Promise<CategoryDocu
   return CategoryModel.create({ ...input, slug });
 }
 
+interface CategoryChange {
+  before: CategoryDocument;
+  after: CategoryDocument;
+}
+
 /** The slug stays the same when the name changes, so existing links keep working. */
 export async function updateCategory(
   id: string,
   input: UpdateCategoryInput,
-): Promise<CategoryDocument> {
-  const category = await CategoryModel.findByIdAndUpdate(
+): Promise<CategoryChange> {
+  const before = await CategoryModel.findById(id);
+  const after = await CategoryModel.findByIdAndUpdate(
     id,
     { $set: input },
     { returnDocument: 'after', runValidators: true },
   );
-  if (!category) throw notFound('This category does not exist.');
-  return category;
+  if (!before || !after) throw notFound('This category does not exist.');
+  return { before, after };
 }
 
-export async function deleteCategory(id: string): Promise<void> {
+export async function deleteCategory(id: string): Promise<CategoryDocument> {
   if (await ProductModel.exists({ categoryId: id })) {
     throw conflict(
       'Products still use this category. Move them to another category first.',
@@ -41,6 +47,7 @@ export async function deleteCategory(id: string): Promise<void> {
 
   const deleted = await CategoryModel.findByIdAndDelete(id);
   if (!deleted) throw notFound('This category does not exist.');
+  return deleted;
 }
 
 export function toPublicCategory(category: CategoryDocument) {
