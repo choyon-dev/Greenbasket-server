@@ -1,0 +1,43 @@
+import { model, Schema, type HydratedDocument, type Types } from 'mongoose';
+
+export const PAYMENT_METHODS = ['cod', 'sslcommerz'] as const;
+export const PAYMENT_STATUSES = ['unpaid', 'pending', 'paid', 'failed', 'refunded'] as const;
+export const REFUND_STATUSES = ['none', 'required', 'completed'] as const;
+
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+export type RefundStatus = (typeof REFUND_STATUSES)[number];
+
+/** One attempt to pay one order. Card details are never stored. */
+export interface Payment {
+  orderId: Types.ObjectId;
+  provider: PaymentMethod;
+  /** Created by us, and sent to the provider for online payments. */
+  transactionId: string;
+  amount: number;
+  currency: 'BDT';
+  status: PaymentStatus;
+  refundStatus: RefundStatus;
+  paidAt: Date | null;
+  /** The administrator who recorded the cash, or null. */
+  recordedBy: Types.ObjectId | null;
+}
+
+export type PaymentDocument = HydratedDocument<Payment>;
+
+const paymentSchema = new Schema<Payment>(
+  {
+    orderId: { type: Schema.Types.ObjectId, ref: 'Order', required: true, index: true },
+    provider: { type: String, enum: PAYMENT_METHODS, required: true },
+    transactionId: { type: String, required: true, unique: true },
+    amount: { type: Number, required: true, min: 0 },
+    currency: { type: String, enum: ['BDT'], default: 'BDT' },
+    status: { type: String, enum: PAYMENT_STATUSES, required: true },
+    refundStatus: { type: String, enum: REFUND_STATUSES, default: 'none' },
+    paidAt: { type: Date, default: null },
+    recordedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+  },
+  { timestamps: true },
+);
+
+export const PaymentModel = model<Payment>('Payment', paymentSchema);

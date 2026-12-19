@@ -8,7 +8,7 @@ export const phoneSchema = z
   .trim()
   .regex(/^(?:\+?88)?01[3-9]\d{8}$/, 'Enter a valid Bangladeshi mobile number.');
 
-const addressSchema = z.strictObject({
+export const addressSchema = z.strictObject({
   addressLine: z.string().trim().min(5).max(200),
   area: z.string().trim().min(2).max(80),
   city: z.string().trim().min(2).max(80),
