@@ -12,8 +12,10 @@ import {
 const priceSchema = amountSchema.min(1, 'The price must be greater than zero.');
 const quantitySchema = z.int().min(0).max(100_000);
 
+export const MAX_NAME_LENGTH = 120;
+
 const fields = {
-  name: z.string().trim().min(2).max(120),
+  name: z.string().trim().min(2).max(MAX_NAME_LENGTH),
   description: z.string().trim().min(1).max(5000),
   categoryId: objectIdSchema,
   images: z
@@ -30,6 +32,9 @@ const fields = {
   unit: z.string().trim().min(1).max(40),
   regularPrice: priceSchema,
   sellingPrice: priceSchema,
+  /** Days in Dhaka. Both are included. Null means that this side is open. */
+  offerFrom: z.iso.date().nullable().optional(),
+  offerUntil: z.iso.date().nullable().optional(),
   isPublished: z.boolean().optional(),
   isActive: z.boolean().optional(),
 };
@@ -62,10 +67,27 @@ export const adminProductQuerySchema = z.object({
   /** `needs_restock` is low or out of stock. */
   stockStatus: z.enum(['in_stock', 'low_stock', 'out_of_stock', 'needs_restock']).optional(),
   isArchived: booleanQuerySchema.default(false),
+  sort: z
+    .enum(['newest', 'name', 'price_asc', 'price_desc', 'stock_asc', 'stock_desc'])
+    .default('newest'),
 });
+
+const bulkIds = {
+  ids: z
+    .array(objectIdSchema)
+    .min(1)
+    .max(100)
+    .refine((ids) => new Set(ids).size === ids.length, 'Send every product only once.'),
+};
+
+export const bulkProductSchema = z.discriminatedUnion('action', [
+  z.strictObject({ ...bulkIds, action: z.enum(['publish', 'hide', 'archive', 'restore']) }),
+  z.strictObject({ ...bulkIds, action: z.literal('move'), categoryId: objectIdSchema }),
+]);
 
 export type CreateProductInput = z.infer<typeof createProductSchema>;
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;
+export type BulkProductInput = z.infer<typeof bulkProductSchema>;
 export type AdminProductQuery = z.infer<typeof adminProductQuerySchema>;
 
 export const productQuerySchema = z

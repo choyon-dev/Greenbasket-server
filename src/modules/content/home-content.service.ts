@@ -1,8 +1,8 @@
 import { invalidField } from '../../shared/errors/app-error.js';
 import { listActiveCategories, toPublicCategory } from '../categories/category.service.js';
 import {
-  DISCOUNTED_FILTER,
   findVisibleProducts,
+  getDiscountedFilter,
   listNewestProducts,
 } from '../products/catalogue.service.js';
 import { toPublicProduct } from '../products/product.mapper.js';
@@ -47,7 +47,7 @@ const SECTION_LOADERS: Record<
   categories: async () => (await listActiveCategories()).map(toPublicCategory),
   featured: async (content) => (await listFeaturedProducts(content)).map(toPublicProduct),
   offers: async () =>
-    (await listNewestProducts(DISCOUNTED_FILTER, PRODUCTS_PER_SECTION)).map(toPublicProduct),
+    (await listNewestProducts(getDiscountedFilter(), PRODUCTS_PER_SECTION)).map(toPublicProduct),
   order_steps: ({ orderSteps }) => orderSteps.map(({ title, text }) => ({ title, text })),
   benefits: ({ benefits }) => benefits.map(({ title, text }) => ({ title, text })),
 };

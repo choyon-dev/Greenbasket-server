@@ -17,6 +17,9 @@ export interface Product {
   /** Prices are whole paisa. */
   regularPrice: number;
   sellingPrice: number;
+  /** The selling price counts only in this period. Null means that this side is open. */
+  offerStartsAt: Date | null;
+  offerEndsAt: Date | null;
   /** Changed only through the inventory service, never by editing the product. */
   stock: number;
   lowStockThreshold: number;
@@ -40,6 +43,8 @@ const productSchema = new Schema<Product>(
     unit: { type: String, required: true, trim: true },
     regularPrice: { type: Number, required: true, min: 1 },
     sellingPrice: { type: Number, required: true, min: 1 },
+    offerStartsAt: { type: Date, default: null },
+    offerEndsAt: { type: Date, default: null },
     stock: { type: Number, default: 0, min: 0 },
     lowStockThreshold: { type: Number, required: true, min: 0 },
     isPublished: { type: Boolean, default: false },

@@ -77,15 +77,15 @@ export async function placeOrder(
       customerId: customer._id,
       customerEmail: customer.email,
       idempotencyKey,
-      items: lines.map(({ product, quantity }) => ({
+      items: lines.map(({ product, quantity, unitPrice }) => ({
         productId: product._id,
         name: product.name,
         imageUrl: product.images[0]?.url ?? null,
         unit: product.unit,
         regularPrice: product.regularPrice,
-        unitPrice: product.sellingPrice,
+        unitPrice,
         quantity,
-        lineTotal: product.sellingPrice * quantity,
+        lineTotal: unitPrice * quantity,
       })),
       delivery: { ...input.delivery, area },
       ...totals,

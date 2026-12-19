@@ -2,6 +2,7 @@ import mongoose, { type ClientSession, type Types } from 'mongoose';
 import { conflict, notFound } from '../../shared/errors/app-error.js';
 import { calculateItemTotals } from '../orders/order-totals.js';
 import { getVisibleProductFilter } from '../products/catalogue.service.js';
+import { getCurrentPrice } from '../products/current-price.js';
 import { ProductModel, type ProductDocument } from '../products/product.model.js';
 import { CartModel, type CartDocument } from './cart.model.js';
 import { MAX_CART_ITEMS, type CartItemInput } from './cart.schema.js';
@@ -11,6 +12,8 @@ export type CartIssue = 'unavailable' | 'insufficient_stock';
 export interface CartLine {
   product: ProductDocument;
   quantity: number;
+  /** The price at the moment in which the cart was read. Totals and orders use this one value. */
+  unitPrice: number;
   /** Why this line blocks checkout, or null. */
   issue: CartIssue | null;
 }
@@ -53,6 +56,7 @@ async function readLines(cart: CartDocument, session?: ClientSession): Promise<C
   const productsById = new Map(products.map((product) => [product.id, product]));
   const visibleIds = new Set(visible.map((product) => product.id));
 
+  const now = new Date();
   return cart.items.flatMap(({ productId, quantity }) => {
     const product = productsById.get(productId.toString());
     if (!product) return [];
@@ -60,7 +64,7 @@ async function readLines(cart: CartDocument, session?: ClientSession): Promise<C
     let issue: CartIssue | null = null;
     if (!visibleIds.has(product.id)) issue = 'unavailable';
     else if (product.stock < quantity) issue = 'insufficient_stock';
-    return [{ product, quantity, issue }];
+    return [{ product, quantity, unitPrice: getCurrentPrice(product, now), issue }];
   });
 }
 
@@ -184,23 +188,23 @@ export function toCart(lines: CartLine[]) {
   // An unavailable product cannot be bought, so it must not raise the total.
   const payable = lines
     .filter(({ issue }) => issue !== 'unavailable')
-    .map(({ product, quantity }) => ({
+    .map(({ product, quantity, unitPrice }) => ({
       regularPrice: product.regularPrice,
-      unitPrice: product.sellingPrice,
+      unitPrice,
       quantity,
     }));
 
   return {
-    items: lines.map(({ product, quantity, issue }) => ({
+    items: lines.map(({ product, quantity, unitPrice, issue }) => ({
       productId: product.id,
       name: product.name,
       slug: product.slug,
       imageUrl: product.images[0]?.url ?? null,
       unit: product.unit,
       regularPrice: product.regularPrice,
-      unitPrice: product.sellingPrice,
+      unitPrice,
       quantity,
-      lineTotal: product.sellingPrice * quantity,
+      lineTotal: unitPrice * quantity,
       availableStock: issue === 'unavailable' ? 0 : product.stock,
       issue,
     })),

@@ -47,9 +47,9 @@ export async function prepareCheckout(
   );
 
   const totals = calculateOrderTotals(
-    lines.map(({ product, quantity }) => ({
+    lines.map(({ product, quantity, unitPrice }) => ({
       regularPrice: product.regularPrice,
-      unitPrice: product.sellingPrice,
+      unitPrice,
       quantity,
     })),
     deliveryRule,
@@ -59,14 +59,14 @@ export async function prepareCheckout(
 
 export function toQuote({ lines, totals }: Checkout) {
   return {
-    items: lines.map(({ product, quantity }) => ({
+    items: lines.map(({ product, quantity, unitPrice }) => ({
       productId: product.id,
       name: product.name,
       unit: product.unit,
       regularPrice: product.regularPrice,
-      unitPrice: product.sellingPrice,
+      unitPrice,
       quantity,
-      lineTotal: product.sellingPrice * quantity,
+      lineTotal: unitPrice * quantity,
     })),
     ...totals,
   };

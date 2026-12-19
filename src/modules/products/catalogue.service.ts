@@ -1,18 +1,19 @@
-import { isObjectIdOrHexString, type QueryFilter, type SortOrder } from 'mongoose';
+import { isObjectIdOrHexString, type QueryFilter } from 'mongoose';
 import { notFound } from '../../shared/errors/app-error.js';
 import { getSkip, type Page } from '../../shared/http/pagination.js';
 import { createSearchFilter } from '../../shared/text/search.js';
 import { CategoryModel } from '../categories/category.model.js';
+import { createCurrentPriceExpression } from './current-price.js';
 import { ProductModel, type Product, type ProductDocument } from './product.model.js';
 import type { ProductQuery } from './product.schema.js';
 
 const MAX_RELATED_PRODUCTS = 4;
 
 /** The ID breaks ties, so that no product is repeated or skipped between pages. */
-const SORT_ORDERS: Record<ProductQuery['sort'], Record<string, SortOrder>> = {
+const SORT_ORDERS: Record<ProductQuery['sort'], Record<string, 1 | -1>> = {
   newest: { createdAt: -1, _id: -1 },
-  price_asc: { sellingPrice: 1, _id: 1 },
-  price_desc: { sellingPrice: -1, _id: -1 },
+  price_asc: { currentPrice: 1, _id: 1 },
+  price_desc: { currentPrice: -1, _id: -1 },
 };
 
 /**
@@ -34,34 +35,44 @@ export async function getVisibleProductFilter(
   };
 }
 
-export const DISCOUNTED_FILTER: QueryFilter<Product> = {
-  $expr: { $lt: ['$sellingPrice', '$regularPrice'] },
-};
+/** Products with a lower price at this moment. */
+export function getDiscountedFilter(now = new Date()): QueryFilter<Product> {
+  return { $expr: { $lt: [createCurrentPriceExpression(now), '$regularPrice'] } };
+}
 
-function getPriceFilter({ minPrice, maxPrice }: ProductQuery): QueryFilter<Product> {
-  if (minPrice === undefined && maxPrice === undefined) return {};
-  return {
-    sellingPrice: {
-      ...(minPrice !== undefined && { $gte: minPrice }),
-      ...(maxPrice !== undefined && { $lte: maxPrice }),
-    },
-  };
+function getPriceFilters({ minPrice, maxPrice }: ProductQuery, now: Date): QueryFilter<Product>[] {
+  const price = createCurrentPriceExpression(now);
+  return [
+    ...(minPrice === undefined ? [] : [{ $expr: { $gte: [price, minPrice] } }]),
+    ...(maxPrice === undefined ? [] : [{ $expr: { $lte: [price, maxPrice] } }]),
+  ];
 }
 
 export async function listProducts(query: ProductQuery): Promise<Page<ProductDocument>> {
+  const now = new Date();
   const filter: QueryFilter<Product> = {
-    ...(await getVisibleProductFilter(query.category)),
-    ...createSearchFilter<Product>(query.search, ['name', 'description']),
-    ...getPriceFilter(query),
-    ...(query.inStock && { stock: { $gt: 0 } }),
-    ...(query.discounted && DISCOUNTED_FILTER),
+    $and: [
+      await getVisibleProductFilter(query.category),
+      createSearchFilter<Product>(query.search, ['name', 'description']),
+      ...getPriceFilters(query, now),
+      ...(query.inStock ? [{ stock: { $gt: 0 } }] : []),
+      ...(query.discounted ? [getDiscountedFilter(now)] : []),
+    ],
   };
 
   const [items, totalItems] = await Promise.all([
-    ProductModel.find(filter).sort(SORT_ORDERS[query.sort]).skip(getSkip(query)).limit(query.limit),
+    // An aggregation, because the current price is worked out and cannot be sorted by `find`.
+    ProductModel.aggregate<Product>([
+      { $match: filter },
+      { $set: { currentPrice: createCurrentPriceExpression(now) } },
+      { $sort: SORT_ORDERS[query.sort] },
+      { $skip: getSkip(query) },
+      { $limit: query.limit },
+      { $unset: 'currentPrice' },
+    ]),
     ProductModel.countDocuments(filter),
   ]);
-  return { items, totalItems };
+  return { items: items.map((item) => ProductModel.hydrate(item)), totalItems };
 }
 
 /** The newest products that customers may see and that match the filter. */

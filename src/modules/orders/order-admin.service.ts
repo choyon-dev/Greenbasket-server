@@ -3,6 +3,7 @@ import { conflict, notFound } from '../../shared/errors/app-error.js';
 import type { Page } from '../../shared/http/pagination.js';
 import { createSearchFilter } from '../../shared/text/search.js';
 import { startOfDhakaDay } from '../../shared/time/dhaka-time.js';
+import { endOfDhakaDay } from '../../shared/time/period.js';
 import { toAdminPayment } from '../payments/payment.mapper.js';
 import { PaymentModel } from '../payments/payment.model.js';
 import { UserModel } from '../users/user.model.js';
@@ -12,15 +13,13 @@ import { toOrderDetails } from './order.mapper.js';
 import { OrderModel, type Order, type OrderDocument } from './order.model.js';
 import type { AdminOrderQuery } from './order.schema.js';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 function getDateFilter({ from, to }: AdminOrderQuery): QueryFilter<Order> {
   if (!from && !to) return {};
   return {
     createdAt: {
       ...(from && { $gte: startOfDhakaDay(from) }),
       // The last day is included.
-      ...(to && { $lt: new Date(startOfDhakaDay(to).getTime() + DAY_MS) }),
+      ...(to && { $lt: endOfDhakaDay(to) }),
     },
   };
 }

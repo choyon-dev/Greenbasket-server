@@ -4,7 +4,6 @@ import { forbidden } from '../../shared/errors/app-error.js';
 import { sendData, sendPage } from '../../shared/http/responses.js';
 import { parseIdParam } from '../../shared/validation/common-schemas.js';
 import { noteActivity } from '../activity/activity.service.js';
-import { asTaka, asText, asYesNo, describeChanges } from '../activity/describe-changes.js';
 import { getCurrentUser } from '../auth/authenticate.js';
 import { hasPermission } from '../staff/permissions.js';
 import {
@@ -14,28 +13,15 @@ import {
   listProductsForAdmin,
   updateProduct,
 } from './product-admin.service.js';
+import { changeProducts, duplicateProduct } from './product-tools.service.js';
+import { describeProductChanges } from './product-activity.js';
 import { toAdminProduct } from './product.mapper.js';
 import {
   adminProductQuerySchema,
+  bulkProductSchema,
   createProductSchema,
   updateProductSchema,
 } from './product.schema.js';
-
-const LOGGED_FIELDS = {
-  name: { label: 'Name', format: asText },
-  slug: { label: 'Web address', format: asText },
-  description: { label: 'Description' },
-  categoryId: { label: 'Category' },
-  images: { label: 'Images' },
-  sku: { label: 'SKU', format: asText },
-  unit: { label: 'Unit', format: asText },
-  regularPrice: { label: 'Regular price', format: asTaka },
-  sellingPrice: { label: 'Selling price', format: asTaka },
-  lowStockThreshold: { label: 'Low stock from', format: asText },
-  isPublished: { label: 'Published', format: asYesNo },
-  isActive: { label: 'For sale', format: asYesNo },
-  isArchived: { label: 'Archived', format: asYesNo },
-};
 
 export function createAdminProductsRouter(logger: Logger): Router {
   const router = Router();
@@ -60,6 +46,21 @@ export function createAdminProductsRouter(logger: Logger): Router {
     sendData(res, toAdminProduct(product), 201);
   });
 
+  router.post('/bulk', async (req, res) => {
+    const input = bulkProductSchema.parse(req.body);
+    const changedCount = await changeProducts(input, getCurrentUser(req)._id);
+    sendData(res, { changedCount });
+  });
+
+  router.post('/:id/duplicate', async (req, res) => {
+    const product = await duplicateProduct(parseIdParam(req));
+    await noteActivity(
+      { actorId: getCurrentUser(req)._id, action: 'product.created', target: product.name },
+      logger,
+    );
+    sendData(res, toAdminProduct(product), 201);
+  });
+
   router.get('/:id', async (req, res) => {
     sendData(res, toAdminProduct(await getProductForAdmin(parseIdParam(req))));
   });
@@ -74,7 +75,7 @@ export function createAdminProductsRouter(logger: Logger): Router {
         actorId: getCurrentUser(req)._id,
         action: 'product.updated',
         target: product.name,
-        changes: describeChanges(before, product, LOGGED_FIELDS),
+        changes: describeProductChanges(before, product),
       },
       logger,
     );

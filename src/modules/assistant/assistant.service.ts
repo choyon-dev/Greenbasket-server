@@ -2,6 +2,7 @@ import type { Logger } from '../../config/logger.js';
 import { AppError } from '../../shared/errors/app-error.js';
 import { CategoryModel } from '../categories/category.model.js';
 import { findVisibleProducts, getVisibleProductFilter } from '../products/catalogue.service.js';
+import { getCurrentPrice } from '../products/current-price.js';
 import { toPublicProduct } from '../products/product.mapper.js';
 import { ProductModel } from '../products/product.model.js';
 import { getStoreName } from '../settings/settings.service.js';
@@ -68,6 +69,7 @@ export async function answerQuestion(model: AssistantModel, logger: Logger, ques
     })),
   );
 
+  const now = new Date();
   const describe = ({ id, name, categoryName, stock }: SearchableProduct): AssistantProduct[] => {
     const product = productsById.get(id);
     if (!product) return [];
@@ -77,7 +79,7 @@ export async function answerQuestion(model: AssistantModel, logger: Logger, ques
         name,
         unit: product.unit,
         category: categoryName,
-        price: `৳${priceFormat.format(product.sellingPrice / 100)}`,
+        price: `৳${priceFormat.format(getCurrentPrice(product, now) / 100)}`,
         isInStock: stock > 0,
       },
     ];

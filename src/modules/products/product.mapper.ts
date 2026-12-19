@@ -1,3 +1,6 @@
+import { toDhakaDay } from '../../shared/time/dhaka-time.js';
+import { getLastDay } from '../../shared/time/period.js';
+import { getCurrentPrice } from './current-price.js';
 import type { Product, ProductDocument } from './product.model.js';
 
 export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock';
@@ -15,7 +18,10 @@ export function getStockStatus({ stock, lowStockThreshold }: StockFields): Stock
   return stock <= lowStockThreshold ? 'low_stock' : 'in_stock';
 }
 
+/** `sellingPrice` is what the customer pays now, also before and after an offer. */
 export function toPublicProduct(product: ProductDocument) {
+  const { regularPrice, offerEndsAt } = product;
+  const sellingPrice = getCurrentPrice(product, new Date());
   return {
     id: product.id,
     name: product.name,
@@ -24,17 +30,25 @@ export function toPublicProduct(product: ProductDocument) {
     categoryId: product.categoryId.toString(),
     images: product.images.map(({ url, alt }) => ({ url, alt })),
     unit: product.unit,
-    regularPrice: product.regularPrice,
-    sellingPrice: product.sellingPrice,
-    discountPercent: getDiscountPercent(product),
+    regularPrice,
+    sellingPrice,
+    discountPercent: getDiscountPercent({ regularPrice, sellingPrice }),
+    /** The last day of a running offer. */
+    offerUntil: sellingPrice < regularPrice && offerEndsAt ? getLastDay(offerEndsAt) : null,
     stock: product.stock,
     stockStatus: getStockStatus(product),
   };
 }
 
 export function toAdminProduct(product: ProductDocument) {
+  const { offerStartsAt, offerEndsAt } = product;
+  const { sellingPrice: currentPrice, ...publicFields } = toPublicProduct(product);
   return {
-    ...toPublicProduct(product),
+    ...publicFields,
+    sellingPrice: product.sellingPrice,
+    currentPrice,
+    offerFrom: offerStartsAt && toDhakaDay(offerStartsAt),
+    offerUntil: offerEndsAt && getLastDay(offerEndsAt),
     sku: product.sku,
     lowStockThreshold: product.lowStockThreshold,
     isPublished: product.isPublished,
