@@ -1,7 +1,6 @@
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
-import { pinoHttp } from 'pino-http';
 import { createAdminRouter } from './admin-router.js';
 import type { Env } from './config/env.js';
 import type { Logger } from './config/logger.js';
@@ -22,6 +21,7 @@ import type { ImageStorage } from './modules/uploads/image-storage.js';
 import { createProfileRouter } from './modules/users/user.routes.js';
 import { handleError, handleUnknownRoute } from './shared/middleware/error-handler.js';
 import { createRateLimiter } from './shared/middleware/rate-limit.js';
+import { createRequestLogger } from './shared/middleware/request-logger.js';
 
 export interface AppDependencies {
   config: Pick<Env, 'CLIENT_URL' | 'TRUST_PROXY_HOPS'>;
@@ -51,7 +51,7 @@ export function createApp({
   // Needed for correct client IPs, which the rate limiters depend on.
   app.set('trust proxy', config.TRUST_PROXY_HOPS);
 
-  app.use(pinoHttp({ logger }));
+  app.use(createRequestLogger(logger));
   app.use(helmet());
   app.use(cors({ origin: config.CLIENT_URL }));
 

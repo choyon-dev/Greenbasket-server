@@ -14,9 +14,12 @@ export const imageUrlSchema = z
   .url({ protocol: /^https$/, error: 'Enter a valid https image URL.' })
   .max(500);
 
+/** Long enough for the longest product name together with its unit. */
+export const MAX_SLUG_LENGTH = 180;
+
 export const slugSchema = z
   .string()
-  .max(120)
+  .max(MAX_SLUG_LENGTH)
   .regex(
     /^[\p{Ll}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lo}\p{M}\p{N}]+)*$/u,
     'Use lowercase letters, numbers and single hyphens.',

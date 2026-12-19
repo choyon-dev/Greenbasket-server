@@ -3,6 +3,7 @@ import {
   amountSchema,
   booleanQuerySchema,
   imageUrlSchema,
+  MAX_SLUG_LENGTH,
   objectIdSchema,
   paginationFields,
   slugSchema,
@@ -71,7 +72,7 @@ export const productQuerySchema = z
     ...paginationFields,
     search: z.string().trim().max(100).default(''),
     /** Category slug. */
-    category: z.string().max(120).optional(),
+    category: z.string().max(MAX_SLUG_LENGTH).optional(),
     minPrice: z.coerce.number().pipe(amountSchema).optional(),
     maxPrice: z.coerce.number().pipe(amountSchema).optional(),
     /** Only `true` filters; `false` means no restriction. */
@@ -85,6 +86,6 @@ export const productQuerySchema = z
     { path: ['minPrice'], message: 'The minimum price cannot be above the maximum price.' },
   );
 
-export const productParamsSchema = z.object({ slugOrId: z.string().min(1).max(120) });
+export const productParamsSchema = z.object({ slugOrId: z.string().min(1).max(MAX_SLUG_LENGTH) });
 
 export type ProductQuery = z.infer<typeof productQuerySchema>;
