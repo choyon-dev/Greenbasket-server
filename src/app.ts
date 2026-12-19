@@ -36,7 +36,7 @@ const CREDENTIAL_ROUTES = [
 ];
 
 export interface AppDependencies {
-  config: Pick<Env, 'CLIENT_URL' | 'TRUST_PROXY_HOPS'>;
+  config: Pick<Env, 'CLIENT_URL' | 'TRUST_PROXY_HOPS' | 'google'>;
   logger: Logger;
   identityProvider: IdentityProvider;
   /** Answers every request below /api/auth. */
@@ -94,7 +94,13 @@ export function createApp({
 
   app.use(createOriginCheck(config.CLIENT_URL));
   app.use('/api/me', createProfileRouter(authenticate));
-  app.use('/api/settings', createSettingsRouter(isOnlinePaymentEnabled));
+  app.use(
+    '/api/settings',
+    createSettingsRouter({
+      isOnlinePaymentEnabled,
+      isGoogleSignInEnabled: config.google !== undefined,
+    }),
+  );
   app.use('/api/categories', createCategoriesRouter());
   app.use('/api/products', createCatalogueRouter());
   app.use('/api/cart', createCartRouter(authenticate));

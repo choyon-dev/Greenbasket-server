@@ -8,11 +8,17 @@ import {
   updateSettings,
 } from './settings.service.js';
 
-export function createSettingsRouter(isOnlinePaymentEnabled: boolean): Router {
+/** Optional features that the client must hide when they are not configured. */
+interface EnabledFeatures {
+  isOnlinePaymentEnabled: boolean;
+  isGoogleSignInEnabled: boolean;
+}
+
+export function createSettingsRouter(features: EnabledFeatures): Router {
   const router = Router();
 
   router.get('/', async (_req, res) => {
-    sendData(res, { ...toPublicSettings(await getSettings()), isOnlinePaymentEnabled });
+    sendData(res, { ...toPublicSettings(await getSettings()), ...features });
   });
 
   return router;

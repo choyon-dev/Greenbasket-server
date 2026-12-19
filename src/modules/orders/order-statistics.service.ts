@@ -1,6 +1,5 @@
-import type { Types } from 'mongoose';
-import { toOrderSummary } from './order.mapper.js';
-import { OrderModel } from './order.model.js';
+import type { QueryFilter, Types } from 'mongoose';
+import { OrderModel, type Order, type OrderDocument } from './order.model.js';
 import { ORDER_STATUSES, type OrderStatus } from './order-status.js';
 
 const RECENT_ORDERS = 5;
@@ -24,9 +23,23 @@ export async function countOrders(customerId?: Types.ObjectId): Promise<OrderCou
   return { total: groups.reduce((total, { count }) => total + count, 0), byStatus };
 }
 
-export async function listRecentOrders(customerId?: Types.ObjectId) {
-  const orders = await OrderModel.find(customerId ? { customerId } : {})
+export function findRecentOrders(customerId?: Types.ObjectId): Promise<OrderDocument[]> {
+  return OrderModel.find(customerId ? { customerId } : {})
     .sort({ createdAt: -1, _id: -1 })
     .limit(RECENT_ORDERS);
-  return orders.map(toOrderSummary);
+}
+
+/** Orders that wait for the store. An online order waits for the customer until it is paid. */
+const WAITING_FOR_STORE: QueryFilter<Order> = {
+  status: { $in: ['pending', 'confirmed', 'processing', 'ready_for_delivery'] },
+  $or: [{ paymentMethod: 'cod' }, { paymentStatus: 'paid' }],
+};
+
+/** The order that has waited longest for the store, and how many wait in total. */
+export async function getStoreQueue(): Promise<{ next: OrderDocument | null; count: number }> {
+  const [next, count] = await Promise.all([
+    OrderModel.findOne(WAITING_FOR_STORE).sort({ createdAt: 1, _id: 1 }),
+    OrderModel.countDocuments(WAITING_FOR_STORE),
+  ]);
+  return { next, count };
 }

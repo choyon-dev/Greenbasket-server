@@ -1,5 +1,7 @@
 import type { OrderDocument } from './order.model.js';
 
+const PREVIEW_ITEMS = 4;
+
 export function toOrderSummary(order: OrderDocument) {
   return {
     id: order.id,
@@ -8,6 +10,11 @@ export function toOrderSummary(order: OrderDocument) {
     paymentMethod: order.paymentMethod,
     paymentStatus: order.paymentStatus,
     itemCount: order.items.reduce((count, { quantity }) => count + quantity, 0),
+    /** The first products, for small pictures in lists. */
+    previewItems: order.items
+      .slice(0, PREVIEW_ITEMS)
+      .map(({ name, imageUrl }) => ({ name, imageUrl })),
+    productCount: order.items.length,
     grandTotal: order.grandTotal,
     paymentExpiresAt: order.paymentExpiresAt,
     createdAt: order.createdAt,
@@ -45,5 +52,15 @@ export function toOrderDetails(order: OrderDocument) {
       changedAt,
       reason,
     })),
+  };
+}
+
+/** The summary together with the customer, for lists of the administrator. */
+export function toAdminOrderSummary(order: OrderDocument) {
+  return {
+    ...toOrderSummary(order),
+    customerName: order.delivery.name,
+    customerEmail: order.customerEmail,
+    area: order.delivery.area,
   };
 }

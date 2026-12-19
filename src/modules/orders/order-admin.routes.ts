@@ -9,7 +9,7 @@ import {
   searchOrders,
 } from './order-admin.service.js';
 import { advanceOrder, cancelOrder } from './order-lifecycle.service.js';
-import { toOrderSummary } from './order.mapper.js';
+import { toAdminOrderSummary } from './order.mapper.js';
 import { adminCancelSchema, adminOrderQuerySchema, changeStatusSchema } from './order.schema.js';
 
 export function createAdminOrdersRouter(): Router {
@@ -19,11 +19,7 @@ export function createAdminOrdersRouter(): Router {
     const query = adminOrderQuerySchema.parse(req.query);
     const { items, totalItems } = await searchOrders(query);
     sendPage(res, query, {
-      items: items.map((order) => ({
-        ...toOrderSummary(order),
-        customerName: order.delivery.name,
-        customerEmail: order.customerEmail,
-      })),
+      items: items.map(toAdminOrderSummary),
       totalItems,
     });
   });
