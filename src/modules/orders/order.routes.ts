@@ -5,9 +5,11 @@ import { parseIdParam } from '../../shared/validation/common-schemas.js';
 import { getCurrentUser, requireRole } from '../auth/authenticate.js';
 import { getSettings } from '../settings/settings.service.js';
 import { prepareCheckout, toQuote } from './checkout.service.js';
+import { cancelOwnOrder } from './order-lifecycle.service.js';
 import { describeOrder, findOrders, getCustomerOrder } from './order-query.service.js';
 import { toOrderSummary } from './order.mapper.js';
 import {
+  customerCancelSchema,
   customerOrderQuerySchema,
   placeOrderHeadersSchema,
   placeOrderSchema,
@@ -40,6 +42,14 @@ export function createOrdersRouter(authenticate: RequestHandler): Router {
 
   router.get('/:id', async (req, res) => {
     const order = await getCustomerOrder(parseIdParam(req), getCurrentUser(req)._id);
+    sendData(res, await describeOrder(order));
+  });
+
+  router.post('/:id/cancel', async (req, res) => {
+    const id = parseIdParam(req);
+    // The reason is optional, so the request may have no body.
+    const { reason = null } = customerCancelSchema.parse(req.body ?? {});
+    const order = await cancelOwnOrder(id, getCurrentUser(req)._id, reason);
     sendData(res, await describeOrder(order));
   });
 

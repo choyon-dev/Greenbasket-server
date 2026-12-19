@@ -34,4 +34,10 @@ export const changeStatusSchema = z.strictObject({
   status: z.enum(ORDER_STATUSES).exclude(['cancelled']),
 });
 
+const reasonSchema = z.string().trim().min(3, 'Enter a short reason.').max(300);
+
+export const adminCancelSchema = z.strictObject({ reason: reasonSchema });
+
+export const customerCancelSchema = z.strictObject({ reason: reasonSchema.optional() });
+
 export type PlaceOrderInput = z.infer<typeof placeOrderSchema>;

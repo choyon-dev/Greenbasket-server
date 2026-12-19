@@ -1,7 +1,11 @@
 import mongoose, { type ClientSession, type Types } from 'mongoose';
 import { conflict, notFound } from '../../shared/errors/app-error.js';
+import { changeStock } from '../inventory/inventory.service.js';
+import { PaymentModel } from '../payments/payment.model.js';
 import { canChangeStatus, type OrderStatus } from './order-status.js';
 import { OrderModel, type OrderDocument } from './order.model.js';
+
+const CUSTOMER_CAN_CANCEL: readonly OrderStatus[] = ['pending', 'confirmed'];
 
 interface StatusUpdate {
   status: OrderStatus;
@@ -48,5 +52,60 @@ export function advanceOrder(
 ): Promise<OrderDocument> {
   return changeOrder(orderId, (order) => {
     applyStatus(order, update);
+  });
+}
+
+interface Cancellation {
+  actorId: Types.ObjectId | null;
+  reason: string | null;
+}
+
+/**
+ * The only way to cancel an order. Returns the items to stock exactly once and marks money that
+ * was already received for a refund.
+ */
+async function cancel(
+  order: OrderDocument,
+  { actorId, reason }: Cancellation,
+  session: ClientSession,
+): Promise<void> {
+  applyStatus(order, { status: 'cancelled', actorId, reason });
+
+  if (!order.stockRestoredAt) {
+    order.stockRestoredAt = new Date();
+    for (const { productId, quantity } of order.items) {
+      await changeStock(
+        { productId, change: quantity, reason: 'cancellation', orderId: order._id, actorId },
+        session,
+      );
+    }
+  }
+
+  await PaymentModel.updateMany(
+    { orderId: order._id, status: 'paid', refundStatus: 'none' },
+    { refundStatus: 'required' },
+    { session },
+  );
+}
+
+export function cancelOrder(orderId: string, details: Cancellation): Promise<OrderDocument> {
+  return changeOrder(orderId, (order, session) => cancel(order, details, session));
+}
+
+/** Customers may cancel only their own orders, and only before the store prepares them. */
+export function cancelOwnOrder(
+  orderId: string,
+  customerId: Types.ObjectId,
+  reason: string | null,
+): Promise<OrderDocument> {
+  return changeOrder(orderId, async (order, session) => {
+    if (!order.customerId.equals(customerId)) throw notFound('This order does not exist.');
+    if (!CUSTOMER_CAN_CANCEL.includes(order.status)) {
+      throw conflict(
+        'This order can no longer be cancelled online. Please contact the store.',
+        'INVALID_STATUS_CHANGE',
+      );
+    }
+    await cancel(order, { actorId: customerId, reason }, session);
   });
 }
