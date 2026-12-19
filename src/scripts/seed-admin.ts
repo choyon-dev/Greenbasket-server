@@ -5,6 +5,7 @@ import { loadEnv } from '../config/env.js';
 import { createLogger } from '../config/logger.js';
 import { createAuthentication } from '../integrations/better-auth/better-auth.js';
 import { newIdentitySchema } from '../modules/auth/auth.schema.js';
+import { getStoreName } from '../modules/settings/settings.service.js';
 import { setUpAdmin } from '../modules/users/admin-setup.js';
 
 const adminEnvSchema = z
@@ -31,6 +32,7 @@ const { identityProvider } = await createAuthentication({
   client: mongoose.connection.getClient(),
   logger,
   emailSender: null,
+  getStoreName,
 });
 const admin = await setUpAdmin(identityProvider, input.data, {
   promoteExisting: process.argv.includes('--promote-existing'),

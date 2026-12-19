@@ -18,9 +18,9 @@ export interface User {
   email: string;
   role: UserRole;
   status: UserStatus;
-  phone?: string;
-  photoUrl?: string;
-  address?: DeliveryAddress;
+  phone?: string | null;
+  photoUrl?: string | null;
+  address?: DeliveryAddress | null;
   createdAt: Date;
   updatedAt: Date;
 }

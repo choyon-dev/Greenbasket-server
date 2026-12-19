@@ -21,6 +21,8 @@ interface BetterAuthOptions {
   logger: Logger;
   /** Null when no email can be sent. Password reset and email changes are then unavailable. */
   emailSender: EmailSender | null;
+  /** Read for every email, because the administrator can change it. */
+  getStoreName: () => Promise<string>;
 }
 
 /** The request field that contains a new password, per route. */
@@ -51,20 +53,26 @@ const validateInput = createAuthMiddleware((ctx) => {
   return Promise.resolve();
 });
 
-function createAuth({ config, client, logger, emailSender }: BetterAuthOptions) {
+function createAuth({ config, client, logger, emailSender, getStoreName }: BetterAuthOptions) {
   /**
    * Does not wait for the email service. Otherwise the response time would reveal whether an
    * account exists, and a failure would break the request.
    */
-  const sendInBackground = (email: Email): Promise<void> => {
-    emailSender?.send(email).catch((error: unknown) => {
+  const sendInBackground = (
+    to: string,
+    createContent: (storeName: string) => Pick<Email, 'subject' | 'text'>,
+  ): Promise<void> => {
+    const send = async () => {
+      const storeName = await getStoreName();
+      await emailSender?.send({ to, fromName: storeName, ...createContent(storeName) });
+    };
+    send().catch((error: unknown) => {
       logger.error({ err: error }, 'Email could not be sent');
     });
     return Promise.resolve();
   };
 
   return betterAuth({
-    appName: 'GreenBasket',
     // The browser reaches the API through the address of the shop, so cookies are first-party.
     baseURL: config.CLIENT_URL,
     basePath: '/api/auth',
@@ -95,22 +103,20 @@ function createAuth({ config, client, logger, emailSender }: BetterAuthOptions) 
       },
       ...(emailSender && {
         sendResetPassword: ({ user, url }) =>
-          sendInBackground({
-            to: user.email,
-            subject: 'Reset your GreenBasket password',
+          sendInBackground(user.email, (storeName) => ({
+            subject: `Reset your ${storeName} password`,
             text: `Open this link to choose a new password. It works for one hour.\n\n${url}\n\nIf you did not ask for this, you can ignore this email.`,
-          }),
+          })),
       }),
     },
     ...(emailSender && {
       emailVerification: {
         sendOnSignUp: true,
         sendVerificationEmail: ({ user, url }) =>
-          sendInBackground({
-            to: user.email,
-            subject: 'Confirm your email for GreenBasket',
+          sendInBackground(user.email, (storeName) => ({
+            subject: `Confirm your email for ${storeName}`,
             text: `Open this link to confirm your email address.\n\n${url}\n\nIf you did not ask for this, you can ignore this email.`,
-          }),
+          })),
       },
     }),
     ...(config.google && {

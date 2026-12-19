@@ -10,12 +10,12 @@ export function createBrevoEmailSender(
   fetchFn: typeof fetch = fetch,
 ): EmailSender {
   return {
-    async send({ to, subject, text }) {
+    async send({ fromName, to, subject, text }) {
       const response = await fetchFn(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'api-key': config.BREVO_API_KEY },
         body: JSON.stringify({
-          sender: { name: 'GreenBasket', email: config.EMAIL_FROM },
+          sender: { name: fromName, email: config.EMAIL_FROM },
           to: [{ email: to }],
           subject,
           textContent: text,

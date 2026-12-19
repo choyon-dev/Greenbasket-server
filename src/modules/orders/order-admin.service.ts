@@ -5,6 +5,7 @@ import { createSearchFilter } from '../../shared/text/search.js';
 import { startOfDhakaDay } from '../../shared/time/dhaka-time.js';
 import { toAdminPayment } from '../payments/payment.mapper.js';
 import { PaymentModel } from '../payments/payment.model.js';
+import { getAdminActions } from './order-actions.js';
 import { findOrders, getOrderPayments } from './order-query.service.js';
 import { toOrderDetails } from './order.mapper.js';
 import { OrderModel, type Order, type OrderDocument } from './order.model.js';
@@ -78,6 +79,7 @@ export async function describeOrderForAdmin(order: OrderDocument) {
   return {
     ...toOrderDetails(order),
     payments: payments.map(toAdminPayment),
+    actions: getAdminActions(order),
     customerId: order.customerId.toString(),
     customerEmail: order.customerEmail,
     statusHistory: order.statusHistory.map(({ status, changedAt, changedBy, reason }) => ({

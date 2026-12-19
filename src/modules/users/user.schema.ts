@@ -18,9 +18,10 @@ export const addressSchema = z.strictObject({
 export const updateProfileSchema = z
   .strictObject({
     name: nameSchema,
-    phone: phoneSchema,
-    photoUrl: imageUrlSchema,
-    address: addressSchema,
+    // Null clears the value.
+    phone: phoneSchema.nullable(),
+    photoUrl: imageUrlSchema.nullable(),
+    address: addressSchema.nullable(),
   })
   .partial()
   .refine((input) => Object.keys(input).length > 0, 'Send at least one field to update.');

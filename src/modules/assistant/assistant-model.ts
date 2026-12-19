@@ -9,6 +9,7 @@ export interface AssistantProduct {
 }
 
 export interface AssistantRequest {
+  storeName: string;
   question: string;
   matches: AssistantProduct[];
   others: AssistantProduct[];

@@ -1,3 +1,4 @@
+import { canCustomerCancel, getAdminActions } from './order-actions.js';
 import type { OrderDocument } from './order.model.js';
 
 const PREVIEW_ITEMS = 4;
@@ -25,6 +26,7 @@ export function toOrderDetails(order: OrderDocument) {
   const { delivery } = order;
   return {
     ...toOrderSummary(order),
+    canCustomerCancel: canCustomerCancel(order),
     items: order.items.map((item) => ({
       productId: item.productId.toString(),
       name: item.name,
@@ -59,6 +61,7 @@ export function toOrderDetails(order: OrderDocument) {
 export function toAdminOrderSummary(order: OrderDocument) {
   return {
     ...toOrderSummary(order),
+    actions: getAdminActions(order),
     customerName: order.delivery.name,
     customerEmail: order.customerEmail,
     area: order.delivery.area,

@@ -44,3 +44,7 @@ export function toAdminSettings(settings: SettingsDocument) {
     defaultLowStockThreshold: settings.defaultLowStockThreshold,
   };
 }
+
+export async function getStoreName(): Promise<string> {
+  return (await getSettings()).storeName;
+}

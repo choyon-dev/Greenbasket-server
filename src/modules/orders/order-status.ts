@@ -24,3 +24,8 @@ const NEXT_STATUSES: Record<OrderStatus, readonly OrderStatus[]> = {
 export function canChangeStatus(from: OrderStatus, to: OrderStatus): boolean {
   return NEXT_STATUSES[from].includes(to);
 }
+
+/** The next step of the normal way, or null for a finished order. */
+export function getNextStatus(from: OrderStatus): OrderStatus | null {
+  return NEXT_STATUSES[from].find((status) => status !== 'cancelled') ?? null;
+}

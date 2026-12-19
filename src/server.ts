@@ -11,6 +11,7 @@ import { createSslcommerzGateway } from './integrations/sslcommerz/sslcommerz-ga
 import type { EmailSender } from './modules/email/email-sender.js';
 import { createLogEmailSender } from './modules/email/log-email-sender.js';
 import { cleanUpPayments } from './modules/payments/expiry.service.js';
+import { getStoreName } from './modules/settings/settings.service.js';
 import { repeat } from './shared/jobs/repeat.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -31,6 +32,7 @@ const { identityProvider, handler: authHandler } = await createAuthentication({
   client: mongoose.connection.getClient(),
   logger,
   emailSender: createEmailSender(),
+  getStoreName,
 });
 
 const paymentGateway = env.sslcommerz ? createSslcommerzGateway(env.sslcommerz) : null;

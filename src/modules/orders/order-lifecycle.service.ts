@@ -2,10 +2,9 @@ import mongoose, { type ClientSession, type Types } from 'mongoose';
 import { conflict, notFound } from '../../shared/errors/app-error.js';
 import { changeStock } from '../inventory/inventory.service.js';
 import { PaymentModel } from '../payments/payment.model.js';
+import { canCustomerCancel, isWaitingForPayment } from './order-actions.js';
 import { canChangeStatus, type OrderStatus } from './order-status.js';
 import { OrderModel, type OrderDocument } from './order.model.js';
-
-const CUSTOMER_CAN_CANCEL: readonly OrderStatus[] = ['pending', 'confirmed'];
 
 interface StatusUpdate {
   status: OrderStatus;
@@ -41,7 +40,7 @@ export function applyStatus(
       'INVALID_STATUS_CHANGE',
     );
   }
-  if (order.paymentMethod !== 'cod' && status !== 'cancelled' && order.paymentStatus !== 'paid') {
+  if (status !== 'cancelled' && isWaitingForPayment(order)) {
     throw conflict('This order has not been paid yet.', 'PAYMENT_REQUIRED');
   }
 
@@ -104,7 +103,7 @@ export function cancelOwnOrder(
 ): Promise<OrderDocument> {
   return changeOrder(orderId, async (order, session) => {
     if (!order.customerId.equals(customerId)) throw notFound('This order does not exist.');
-    if (!CUSTOMER_CAN_CANCEL.includes(order.status)) {
+    if (!canCustomerCancel(order)) {
       throw conflict(
         'This order can no longer be cancelled online. Please contact the store.',
         'INVALID_STATUS_CHANGE',

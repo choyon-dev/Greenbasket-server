@@ -4,6 +4,7 @@ import { CategoryModel } from '../categories/category.model.js';
 import { getVisibleProductFilter } from '../products/catalogue.service.js';
 import { toPublicProduct } from '../products/product.mapper.js';
 import { ProductModel, type ProductDocument } from '../products/product.model.js';
+import { getStoreName } from '../settings/settings.service.js';
 import {
   AssistantQuotaError,
   type AssistantAnswer,
@@ -54,11 +55,12 @@ async function loadCards(productIds: string[]): Promise<ProductDocument[]> {
 }
 
 export async function answerQuestion(model: AssistantModel, logger: Logger, question: string) {
-  const [products, categories] = await Promise.all([
+  const [products, categories, storeName] = await Promise.all([
     ProductModel.find(await getVisibleProductFilter())
       .sort({ createdAt: -1, _id: -1 })
       .limit(MAX_CATALOGUE_SIZE),
     CategoryModel.find({ isActive: true }),
+    getStoreName(),
   ]);
   const categoryNames = new Map(categories.map(({ id, name }) => [id, name]));
   const productsById = new Map(products.map((product) => [product.id, product]));
@@ -91,6 +93,7 @@ export async function answerQuestion(model: AssistantModel, logger: Logger, ques
   };
 
   const answer = await askModel(model, logger, {
+    storeName,
     question: redactPersonalData(question),
     matches: matches.flatMap(describe),
     others: others.flatMap(describe),
