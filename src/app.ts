@@ -8,6 +8,7 @@ import type { Logger } from './config/logger.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createAuthenticate } from './modules/auth/authenticate.js';
 import type { IdentityProvider } from './modules/auth/identity-provider.js';
+import { createCartRouter } from './modules/cart/cart.routes.js';
 import { createCategoriesRouter } from './modules/categories/category.routes.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
 import { createCatalogueRouter } from './modules/products/catalogue.routes.js';
@@ -53,6 +54,7 @@ export function createApp({
   app.use('/api/settings', createSettingsRouter());
   app.use('/api/categories', createCategoriesRouter());
   app.use('/api/products', createCatalogueRouter());
+  app.use('/api/cart', createCartRouter(authenticate));
   app.use('/api/admin', createAdminRouter({ authenticate, imageStorage }));
 
   app.use(handleUnknownRoute);
