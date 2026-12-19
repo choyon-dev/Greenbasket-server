@@ -1,14 +1,27 @@
 import { v2 as cloudinary } from 'cloudinary';
 import Stripe from 'stripe';
 import { z } from 'zod';
+import {
+  AssistantQuotaError,
+  type AssistantRequest,
+} from '../modules/assistant/assistant-model.js';
 import type { IntegrationChecks } from '../modules/integrations/integration-check.js';
+
+import { createOpenRouterAssistantModel } from './openrouter/openrouter-assistant-model.js';
+import { listOpenRouterModels } from './openrouter/openrouter-models.js';
 
 const TIMEOUT_MS = 10_000;
 
-const openRouterModelsSchema = z.object({ data: z.array(z.object({ id: z.string() })) });
 const brevoSendersSchema = z.object({
   senders: z.array(z.object({ email: z.string(), active: z.boolean() })).default([]),
 });
+
+const TEST_QUESTION: AssistantRequest = {
+  storeName: 'Test',
+  question: 'Say hello in one word.',
+  matches: [],
+  others: [],
+};
 
 async function getJson(
   fetchFn: typeof fetch,
@@ -22,7 +35,7 @@ async function getJson(
 
 const isRefused = (status: number) => status === 401 || status === 403;
 
-/** Small read-only requests. They send no money, no email and no question. */
+/** Small requests. They move no money and send no email. The assistant gets one short question. */
 export function createIntegrationChecks(fetchFn: typeof fetch = fetch): IntegrationChecks {
   return {
     async stripe({ STRIPE_SECRET_KEY }) {
@@ -45,16 +58,22 @@ export function createIntegrationChecks(fetchFn: typeof fetch = fetch): Integrat
       }
     },
 
-    async openrouter({ OPENROUTER_API_KEY, OPENROUTER_MODELS }) {
-      const headers = { Authorization: `Bearer ${OPENROUTER_API_KEY}` };
-      const key = await getJson(fetchFn, 'https://openrouter.ai/api/v1/key', headers);
-      if (isRefused(key.status)) return 'OpenRouter does not accept this key.';
-      if (key.status !== 200) throw new Error(`HTTP ${key.status}`);
+    async openrouter(config) {
+      const models = await listOpenRouterModels(config.OPENROUTER_API_KEY, fetchFn);
+      if (!models) return 'OpenRouter does not accept this key.';
 
-      const models = await getJson(fetchFn, 'https://openrouter.ai/api/v1/models', headers);
-      const known = new Set(openRouterModelsSchema.parse(models.body).data.map(({ id }) => id));
-      const unknown = OPENROUTER_MODELS.filter((model) => !known.has(model));
-      return unknown.length > 0 ? `OpenRouter does not know: ${unknown.join(', ')}.` : null;
+      const known = new Set(models.map(({ id }) => id));
+      const unknown = config.OPENROUTER_MODELS.filter((model) => !known.has(model));
+      if (unknown.length > 0) return `These models are not available: ${unknown.join(', ')}.`;
+
+      try {
+        await createOpenRouterAssistantModel(config, fetchFn).answer(TEST_QUESTION);
+        return null;
+      } catch (error) {
+        // The limit of today says nothing about the key and the models.
+        if (error instanceof AssistantQuotaError) return null;
+        return 'The key works, but the chosen models did not answer. Choose another model, or check the privacy settings at OpenRouter, which can block free models.';
+      }
     },
 
     async cloudinary(config) {

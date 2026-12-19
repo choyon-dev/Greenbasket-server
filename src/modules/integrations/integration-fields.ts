@@ -4,8 +4,11 @@ interface IntegrationField {
   name: string;
   label: string;
   hint: string;
-  /** Secrets are never sent to the browser, only their last characters. */
-  isSecret: boolean;
+  /**
+   * How the field is entered. `secret`: never sent to the browser, only its last characters.
+   * `models`: chosen from the list of the provider.
+   */
+  kind: 'text' | 'secret' | 'models';
   isRequired: boolean;
 }
 
@@ -28,14 +31,14 @@ export const INTEGRATIONS: Record<IntegrationName, IntegrationDescription> = {
         name: 'STRIPE_SECRET_KEY',
         label: 'Secret key',
         hint: 'From the test mode. It starts with sk_test_.',
-        isSecret: true,
+        kind: 'secret',
         isRequired: true,
       },
       {
         name: 'STRIPE_WEBHOOK_SECRET',
         label: 'Webhook signing secret',
         hint: 'Starts with whsec_. Needed for the live site, not on your own computer.',
-        isSecret: true,
+        kind: 'secret',
         isRequired: false,
       },
     ],
@@ -49,14 +52,14 @@ export const INTEGRATIONS: Record<IntegrationName, IntegrationDescription> = {
         name: 'OPENROUTER_API_KEY',
         label: 'API key',
         hint: 'Set a spending limit for this key at OpenRouter.',
-        isSecret: true,
+        kind: 'secret',
         isRequired: true,
       },
       {
         name: 'OPENROUTER_MODELS',
         label: 'Models',
-        hint: 'Names from openrouter.ai/models, separated by commas. The next is used when one fails.',
-        isSecret: false,
+        hint: 'The first one answers. The others are used when it fails.',
+        kind: 'models',
         isRequired: true,
       },
     ],
@@ -70,21 +73,21 @@ export const INTEGRATIONS: Record<IntegrationName, IntegrationDescription> = {
         name: 'CLOUDINARY_CLOUD_NAME',
         label: 'Cloud name',
         hint: 'Shown at the top of the Cloudinary console.',
-        isSecret: false,
+        kind: 'text',
         isRequired: true,
       },
       {
         name: 'CLOUDINARY_API_KEY',
         label: 'API key',
         hint: 'A long number.',
-        isSecret: true,
+        kind: 'secret',
         isRequired: true,
       },
       {
         name: 'CLOUDINARY_API_SECRET',
         label: 'API secret',
         hint: 'Belongs to the API key.',
-        isSecret: true,
+        kind: 'secret',
         isRequired: true,
       },
     ],
@@ -98,14 +101,14 @@ export const INTEGRATIONS: Record<IntegrationName, IntegrationDescription> = {
         name: 'BREVO_API_KEY',
         label: 'API key',
         hint: 'An API key, not an SMTP key.',
-        isSecret: true,
+        kind: 'secret',
         isRequired: true,
       },
       {
         name: 'EMAIL_FROM',
         label: 'Sender address',
         hint: 'An address that you confirmed as a sender at Brevo.',
-        isSecret: false,
+        kind: 'text',
         isRequired: true,
       },
     ],

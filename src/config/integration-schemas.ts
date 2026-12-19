@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** One model to start with, and two for the case that it fails. */
+export const MAX_ASSISTANT_MODELS = 3;
+
 /**
  * The outside services that the administrator can set up in the dashboard, or that can be set in
  * the environment. The names of the fields are the names of the environment variables.
@@ -25,7 +28,11 @@ export const INTEGRATION_SCHEMAS = {
           .map((name) => name.trim())
           .filter(Boolean),
       )
-      .refine((names) => names.length > 0, 'Enter at least one model name.'),
+      .refine((names) => names.length > 0, 'Choose at least one model.')
+      .refine(
+        (names) => names.length <= MAX_ASSISTANT_MODELS,
+        `Choose at most ${MAX_ASSISTANT_MODELS} models.`,
+      ),
   }),
   cloudinary: z.strictObject({
     CLOUDINARY_CLOUD_NAME: z.string().min(1),

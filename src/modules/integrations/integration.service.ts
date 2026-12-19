@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   INTEGRATION_NAMES,
   INTEGRATION_SCHEMAS,
+  MAX_ASSISTANT_MODELS,
   type IntegrationConfig,
   type IntegrationName,
   type RawValues,
@@ -12,6 +13,7 @@ import { AppError, conflict } from '../../shared/errors/app-error.js';
 import { getSkip, type Page, type PageRequest } from '../../shared/http/pagination.js';
 import { PaymentModel } from '../payments/payment.model.js';
 import { UserModel } from '../users/user.model.js';
+import type { ListModels, SelectableModel } from './assistant-model-catalogue.js';
 import type { IntegrationChecks } from './integration-check.js';
 import { INTEGRATIONS } from './integration-fields.js';
 import type { IntegrationStore } from './integration-store.js';
@@ -25,6 +27,14 @@ function maskSecret(secret: string): string {
   return secret.length < MIN_LENGTH_FOR_HINT ? '••••' : `••••${secret.slice(-VISIBLE_CHARACTERS)}`;
 }
 
+function unreachable(title: string): AppError {
+  return new AppError(
+    502,
+    'INTEGRATION_UNREACHABLE',
+    `${title} cannot be reached right now. Nothing was changed. Please try again.`,
+  );
+}
+
 /** Payments that only the current Stripe account can still check or send back. */
 function countOpenPayments(): Promise<number> {
   return PaymentModel.countDocuments({
@@ -36,6 +46,7 @@ function countOpenPayments(): Promise<number> {
 interface IntegrationServiceOptions {
   store: IntegrationStore;
   checks: IntegrationChecks;
+  listModels: ListModels;
   logger: Logger;
   clientUrl: string;
 }
@@ -97,6 +108,29 @@ export class IntegrationService {
     await this.check(name, current.config);
   }
 
+  /** Uses a key that was just entered, or else the saved one. */
+  async listAssistantModels(enteredKey: string | undefined) {
+    const { store, listModels, logger } = this.options;
+    const apiKey = enteredKey ?? (await store.getConfig('openrouter'))?.config.OPENROUTER_API_KEY;
+    if (!apiKey) throw conflict('Enter the API key first.', 'INTEGRATION_OFF');
+
+    let models: SelectableModel[] | null;
+    try {
+      models = await listModels(apiKey);
+    } catch (error) {
+      logger.error({ err: error }, 'Models could not be loaded');
+      throw unreachable(INTEGRATIONS.openrouter.title);
+    }
+    if (!models) {
+      throw new AppError(
+        400,
+        'INTEGRATION_REJECTED',
+        `${INTEGRATIONS.openrouter.title} does not accept this key.`,
+      );
+    }
+    return { models, maxModels: MAX_ASSISTANT_MODELS };
+  }
+
   async listChanges(request: PageRequest): Promise<Page<unknown>> {
     const [changes, totalItems] = await Promise.all([
       IntegrationChangeModel.find()
@@ -131,7 +165,10 @@ export class IntegrationService {
       status: stored?.source ?? 'off',
       fields: fields.map((field) => {
         const value = stored?.values[field.name];
-        return { ...field, value: value && field.isSecret ? maskSecret(value) : (value ?? null) };
+        return {
+          ...field,
+          value: value && field.kind === 'secret' ? maskSecret(value) : (value ?? null),
+        };
       }),
       updatedAt: stored?.updatedAt ?? null,
       updatedBy: person?.name ?? null,
@@ -179,11 +216,7 @@ export class IntegrationService {
       problem = await runCheck(config);
     } catch (error) {
       this.options.logger.error({ err: error, integration: name }, 'Integration check failed');
-      throw new AppError(
-        502,
-        'INTEGRATION_UNREACHABLE',
-        `${title} cannot be reached right now. Nothing was changed. Please try again.`,
-      );
+      throw unreachable(title);
     }
     if (problem) throw new AppError(400, 'INTEGRATION_REJECTED', problem);
   }

@@ -7,6 +7,7 @@ import { createAuthentication } from './integrations/better-auth/better-auth.js'
 import { createIntegrationChecks } from './integrations/integration-checks.js';
 import { createLiveServices } from './integrations/live-services.js';
 import { createLogEmailSender } from './modules/email/log-email-sender.js';
+import { listOpenRouterModels } from './integrations/openrouter/openrouter-models.js';
 import { IntegrationStore } from './modules/integrations/integration-store.js';
 import { IntegrationService } from './modules/integrations/integration.service.js';
 import { cleanUpPayments } from './modules/payments/expiry.service.js';
@@ -30,6 +31,7 @@ const services = createLiveServices({
 const integrations = new IntegrationService({
   store,
   checks: createIntegrationChecks(),
+  listModels: (apiKey) => listOpenRouterModels(apiKey),
   logger,
   clientUrl: env.CLIENT_URL,
 });
@@ -62,7 +64,7 @@ const stopPaymentCleanUp = repeat(async () => {
 
 const server = app.listen(env.PORT, (error) => {
   if (error) throw error;
-  logger.info({ port: env.PORT }, 'Server started');
+  logger.info({ port: env.PORT, canSaveKeys: store.canSave }, 'Server started');
 });
 
 function shutDown(signal: NodeJS.Signals): void {

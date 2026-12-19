@@ -22,6 +22,7 @@ const saveSchema = z.strictObject({
   values: z.record(z.string().max(60), z.string().trim().min(1).max(500).nullable()),
   ...confirmationSchema,
 });
+const modelsSchema = z.strictObject({ apiKey: z.string().trim().min(1).max(500).optional() });
 const removeSchema = z.strictObject(confirmationSchema);
 
 /** Mounted below the administrator path. */
@@ -46,6 +47,11 @@ export function createAdminIntegrationsRouter(
   router.get('/history', async (req, res) => {
     const query = historyQuerySchema.parse(req.query);
     sendPage(res, query, await integrations.listChanges(query));
+  });
+
+  router.post('/openrouter/models', limitChanges, async (req, res) => {
+    const { apiKey } = modelsSchema.parse(req.body);
+    sendData(res, await integrations.listAssistantModels(apiKey));
   });
 
   router.put('/:name', limitChanges, async (req, res) => {
