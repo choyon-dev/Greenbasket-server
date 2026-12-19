@@ -3,6 +3,8 @@ import type { Logger } from './config/logger.js';
 import { createAdminCategoriesRouter } from './modules/categories/category.routes.js';
 import { createAdminContentRouter } from './modules/content/content-page.routes.js';
 import { createAdminHomeContentRouter } from './modules/content/home.routes.js';
+import { createAdminCouponsRouter } from './modules/coupons/coupon-admin.routes.js';
+import { createAdminReviewsRouter } from './modules/reviews/review.routes.js';
 import { createAdminCustomersRouter } from './modules/customers/customer-admin.routes.js';
 import { createAdminDashboardRouter } from './modules/dashboard/dashboard.routes.js';
 import { createAdminActivityRouter } from './modules/activity/activity.routes.js';
@@ -46,6 +48,7 @@ export function createAdminRouter({
   router.use(authenticate, checkAdminAccess);
   router.use('/activity', createAdminActivityRouter());
   router.use('/categories', createAdminCategoriesRouter(logger));
+  router.use('/coupons', createAdminCouponsRouter(logger));
   router.use('/customers', createAdminCustomersRouter(logger));
   router.use('/dashboard', createAdminDashboardRouter());
   router.use('/home-content', createAdminHomeContentRouter(logger));
@@ -58,6 +61,7 @@ export function createAdminRouter({
   router.use('/payments', createAdminPaymentsRouter(services, logger));
   router.use('/posts', createAdminContentRouter('post', logger));
   router.use('/products', createAdminProductsRouter(logger), createAdminInventoryRouter());
+  router.use('/reviews', createAdminReviewsRouter(logger));
   router.use('/settings', createAdminSettingsRouter(logger));
   router.use('/staff', createAdminStaffRouter(invitations, identityProvider));
   router.use('/uploads', createUploadsRouter(services));

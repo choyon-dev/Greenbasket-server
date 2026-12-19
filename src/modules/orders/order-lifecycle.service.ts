@@ -1,5 +1,6 @@
 import mongoose, { type ClientSession, type Types } from 'mongoose';
 import { conflict, notFound } from '../../shared/errors/app-error.js';
+import { returnCouponUse } from '../coupons/coupon-use.service.js';
 import { changeStock } from '../inventory/inventory.service.js';
 import { PaymentModel } from '../payments/payment.model.js';
 import { canCustomerCancel, isWaitingForPayment } from './order-actions.js';
@@ -64,8 +65,8 @@ interface Cancellation {
 }
 
 /**
- * The only way to cancel an order. Returns the items to stock exactly once and marks money that
- * was already received for a refund.
+ * The only way to cancel an order. Returns the items to stock and the use of a coupon exactly
+ * once, and marks money that was already received for a refund.
  */
 async function cancel(
   order: OrderDocument,
@@ -83,6 +84,8 @@ async function cancel(
       );
     }
   }
+
+  await returnCouponUse(order._id, session);
 
   await PaymentModel.updateMany(
     { orderId: order._id, status: 'paid', refundStatus: 'none' },

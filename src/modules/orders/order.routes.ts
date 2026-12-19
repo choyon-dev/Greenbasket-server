@@ -15,6 +15,7 @@ import {
   customerOrderQuerySchema,
   placeOrderHeadersSchema,
   placeOrderSchema,
+  quoteSchema,
 } from './order.schema.js';
 import { placeOrder } from './place-order.service.js';
 
@@ -33,8 +34,21 @@ export function createOrdersRouter({
 
   router.use(authenticate, requireRole('customer'));
 
-  router.post('/quote', async (req, res) => {
-    const checkout = await prepareCheckout(getCurrentUser(req)._id, await getSettings());
+  // Counts only refused codes, so that nobody can try out many of them.
+  const limitCouponGuesses = createRateLimiter({
+    windowMinutes: 15,
+    limit: 20,
+    skip: (req) => !(req.body as { couponCode?: unknown } | undefined)?.couponCode,
+    skipSuccessfulRequests: true,
+  });
+
+  router.post('/quote', limitCouponGuesses, async (req, res) => {
+    const { couponCode } = quoteSchema.parse(req.body ?? {});
+    const checkout = await prepareCheckout(
+      getCurrentUser(req)._id,
+      await getSettings(),
+      couponCode,
+    );
     sendData(res, toQuote(checkout));
   });
 

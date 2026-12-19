@@ -25,6 +25,9 @@ export interface Product {
   lowStockThreshold: number;
   /** Set when the store was told that the stock is low, until there is enough again. */
   lowStockNotifiedAt: Date | null;
+  /** From approved reviews, with one decimal. Null without reviews. */
+  ratingAverage: number | null;
+  ratingCount: number;
   isPublished: boolean;
   isActive: boolean;
   archivedAt: Date | null;
@@ -50,6 +53,8 @@ const productSchema = new Schema<Product>(
     stock: { type: Number, default: 0, min: 0 },
     lowStockThreshold: { type: Number, required: true, min: 0 },
     lowStockNotifiedAt: { type: Date, default: null },
+    ratingAverage: { type: Number, default: null },
+    ratingCount: { type: Number, default: 0 },
     isPublished: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
     archivedAt: { type: Date, default: null },

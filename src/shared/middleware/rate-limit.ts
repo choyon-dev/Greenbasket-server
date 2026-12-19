@@ -1,8 +1,13 @@
 import type { Request } from 'express';
-import { ipKeyGenerator, rateLimit, type RateLimitRequestHandler } from 'express-rate-limit';
+import {
+  ipKeyGenerator,
+  rateLimit,
+  type Options,
+  type RateLimitRequestHandler,
+} from 'express-rate-limit';
 import { sendError } from '../http/responses.js';
 
-interface RateLimitOptions {
+interface RateLimitOptions extends Pick<Partial<Options>, 'skip' | 'skipSuccessfulRequests'> {
   windowMinutes: number;
   limit: number;
 }
@@ -19,8 +24,10 @@ function getClientKey(req: Request): string {
 export function createRateLimiter({
   windowMinutes,
   limit,
+  ...options
 }: RateLimitOptions): RateLimitRequestHandler {
   return rateLimit({
+    ...options,
     windowMs: windowMinutes * 60_000,
     limit,
     keyGenerator: getClientKey,

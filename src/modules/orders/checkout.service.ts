@@ -1,11 +1,19 @@
 import type { ClientSession, Types } from 'mongoose';
 import { AppError, conflict } from '../../shared/errors/app-error.js';
 import { getCartLines, type CartIssue, type CartLine } from '../cart/cart.service.js';
-import { calculateOrderTotals, type DeliveryRule, type OrderTotals } from './order-totals.js';
+import type { CouponDocument } from '../coupons/coupon.model.js';
+import { findUsableCoupon } from '../coupons/coupon-use.service.js';
+import {
+  calculateItemTotals,
+  calculateOrderTotals,
+  type DeliveryRule,
+  type OrderTotals,
+} from './order-totals.js';
 
 interface Checkout {
   lines: CartLine[];
   totals: OrderTotals;
+  coupon: CouponDocument | null;
 }
 
 function assertNoIssue(
@@ -26,6 +34,7 @@ function assertNoIssue(
 export async function prepareCheckout(
   customerId: Types.ObjectId,
   deliveryRule: DeliveryRule,
+  couponCode: string | null,
   session?: ClientSession,
 ): Promise<Checkout> {
   const lines = await getCartLines(customerId, session);
@@ -46,18 +55,19 @@ export async function prepareCheckout(
     ({ product }) => `Only ${product.stock} of ${product.name} left.`,
   );
 
-  const totals = calculateOrderTotals(
-    lines.map(({ product, quantity, unitPrice }) => ({
-      regularPrice: product.regularPrice,
-      unitPrice,
-      quantity,
-    })),
-    deliveryRule,
-  );
-  return { lines, totals };
+  const pricedLines = lines.map(({ product, quantity, unitPrice }) => ({
+    regularPrice: product.regularPrice,
+    unitPrice,
+    quantity,
+  }));
+  const { itemsSubtotal } = calculateItemTotals(pricedLines);
+  const coupon = couponCode
+    ? await findUsableCoupon(couponCode, customerId, itemsSubtotal, session)
+    : null;
+  return { lines, totals: calculateOrderTotals(pricedLines, deliveryRule, coupon), coupon };
 }
 
-export function toQuote({ lines, totals }: Checkout) {
+export function toQuote({ lines, totals, coupon }: Checkout) {
   return {
     items: lines.map(({ product, quantity, unitPrice }) => ({
       productId: product.id,
@@ -69,5 +79,6 @@ export function toQuote({ lines, totals }: Checkout) {
       lineTotal: unitPrice * quantity,
     })),
     ...totals,
+    couponCode: coupon?.code ?? null,
   };
 }

@@ -18,6 +18,7 @@ import { Notifier } from './modules/notifications/notifier.js';
 import { createOrdersRouter } from './modules/orders/order.routes.js';
 import { createPaymentsRouter, createPaymentWebhook } from './modules/payments/payment.routes.js';
 import { createCatalogueRouter } from './modules/products/catalogue.routes.js';
+import { createReviewsRouter } from './modules/reviews/review.routes.js';
 import { createSettingsRouter } from './modules/settings/settings.routes.js';
 import { StaffInvitationService } from './modules/staff/staff-invitation.service.js';
 import { createStaffInvitationsRouter } from './modules/staff/staff.routes.js';
@@ -101,6 +102,7 @@ export function createApp({
   app.use('/api/posts', createPostsRouter());
   app.use('/api/categories', createCategoriesRouter());
   app.use('/api/products', createCatalogueRouter());
+  app.use('/api/reviews', createReviewsRouter(authenticate));
   app.use('/api/cart', createCartRouter(authenticate));
   app.use('/api/orders', createOrdersRouter({ authenticate, services, notifier }));
   app.use('/api/payments', createPaymentsRouter({ authenticate, services, notifier, logger }));

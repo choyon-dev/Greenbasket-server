@@ -94,18 +94,22 @@ export async function findVisibleProducts(ids: string[]): Promise<ProductDocumen
   return ids.flatMap((id) => productsById.get(id) ?? []);
 }
 
-export async function getProductWithRelated(slugOrId: string) {
+/** Finds a product by the name in its address, or by its ID. */
+export async function getVisibleProduct(slugOrId: string): Promise<ProductDocument> {
   const visible = await getVisibleProductFilter();
-
   const product =
     (await ProductModel.findOne({ ...visible, slug: slugOrId })) ??
     (isObjectIdOrHexString(slugOrId)
       ? await ProductModel.findOne({ ...visible, _id: slugOrId })
       : null);
   if (!product) throw notFound('This product is not available.');
+  return product;
+}
 
+export async function getProductWithRelated(slugOrId: string) {
+  const product = await getVisibleProduct(slugOrId);
   const related = await ProductModel.find({
-    ...visible,
+    ...(await getVisibleProductFilter()),
     categoryId: product.categoryId,
     _id: { $ne: product._id },
     stock: { $gt: 0 },

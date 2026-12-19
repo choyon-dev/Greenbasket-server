@@ -49,6 +49,7 @@ export function toOrderDetails(order: OrderDocument) {
     itemsSubtotal: order.itemsSubtotal,
     productSavings: order.productSavings,
     discount: order.discount,
+    couponCode: order.couponCode,
     deliveryCharge: order.deliveryCharge,
     statusHistory: order.statusHistory.map(({ status, changedAt, reason }) => ({
       status,

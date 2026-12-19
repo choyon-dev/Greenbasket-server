@@ -49,6 +49,9 @@ export type OrderEmail = (typeof ORDER_EMAILS)[number];
 
 export interface Order extends OrderTotals {
   orderNumber: string;
+  /** The coupon behind `discount`, or null. */
+  couponId: Types.ObjectId | null;
+  couponCode: string | null;
   customerId: Types.ObjectId;
   customerEmail: string;
   /** Sent by the client. A repeated request returns the order that already exists. */
@@ -76,6 +79,8 @@ const text = { type: String, required: true };
 const orderSchema = new Schema<Order>(
   {
     orderNumber: { type: String, required: true, unique: true },
+    couponId: { type: Schema.Types.ObjectId, ref: 'Coupon', default: null },
+    couponCode: { type: String, default: null },
     customerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     customerEmail: text,
     idempotencyKey: text,

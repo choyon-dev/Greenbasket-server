@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { AppError, conflict, invalidField } from '../../shared/errors/app-error.js';
 import { normalizeName } from '../../shared/text/normalize.js';
 import { CartModel } from '../cart/cart.model.js';
+import { recordCouponUse } from '../coupons/coupon-use.service.js';
 import { changeStock } from '../inventory/inventory.service.js';
 import type { PaymentGateway } from '../payments/payment-gateway.js';
 import { PaymentModel } from '../payments/payment.model.js';
@@ -55,7 +56,12 @@ export async function placeOrder(
     if (existing) return { order: existing, isNew: false };
 
     const area = findDeliveryArea(input.delivery.area, settings.deliveryAreas);
-    const { lines, totals } = await prepareCheckout(customer._id, settings, session);
+    const { lines, totals, coupon } = await prepareCheckout(
+      customer._id,
+      settings,
+      input.couponCode,
+      session,
+    );
     if (totals.grandTotal !== input.expectedTotal) {
       throw conflict('The total has changed. Please review your order again.', 'QUOTE_CHANGED');
     }
@@ -89,6 +95,8 @@ export async function placeOrder(
       })),
       delivery: { ...input.delivery, area },
       ...totals,
+      couponId: coupon?._id ?? null,
+      couponCode: coupon?.code ?? null,
       status: 'pending',
       statusHistory: [{ status: 'pending', changedBy: customer._id, changedAt: now }],
       paymentMethod: input.paymentMethod,
@@ -109,6 +117,7 @@ export async function placeOrder(
       );
     }
 
+    if (coupon) await recordCouponUse(coupon._id, customer._id, order._id, session);
     await order.save({ session });
     // An online payment gets its record when the customer starts to pay.
     if (!isOnline) {

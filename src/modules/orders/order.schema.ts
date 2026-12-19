@@ -1,8 +1,13 @@
 import { z } from 'zod';
 import { objectIdSchema, paginationFields } from '../../shared/validation/common-schemas.js';
+import { couponCodeSchema } from '../coupons/coupon.schema.js';
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from '../payments/payment.model.js';
 import { addressSchema, nameSchema, phoneSchema } from '../users/user.schema.js';
 import { ORDER_STATUSES } from './order-status.js';
+
+const optionalCouponSchema = couponCodeSchema.nullish().transform((code) => code ?? null);
+
+export const quoteSchema = z.strictObject({ couponCode: optionalCouponSchema });
 
 export const placeOrderSchema = z.strictObject({
   delivery: addressSchema.extend({
@@ -16,6 +21,7 @@ export const placeOrderSchema = z.strictObject({
       .transform((note) => note || null),
   }),
   paymentMethod: z.enum(PAYMENT_METHODS),
+  couponCode: optionalCouponSchema,
   /** The total that the customer saw. It is compared with the real total and never charged. */
   expectedTotal: z.int().min(0),
 });

@@ -37,6 +37,8 @@ export function toPublicProduct(product: ProductDocument) {
     offerUntil: sellingPrice < regularPrice && offerEndsAt ? getLastDay(offerEndsAt) : null,
     stock: product.stock,
     stockStatus: getStockStatus(product),
+    ratingAverage: product.ratingAverage,
+    ratingCount: product.ratingCount,
   };
 }
 

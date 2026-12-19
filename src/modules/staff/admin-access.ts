@@ -55,6 +55,14 @@ export const ADMIN_ACCESS: readonly (readonly [Method, path: string, Permission]
   ['PATCH', '/posts/:id', 'content.edit'],
   ['DELETE', '/posts/:id', 'content.edit'],
 
+  ['GET', '/reviews', 'reviews.moderate'],
+  ['PATCH', '/reviews/:id', 'reviews.moderate'],
+
+  ['GET', '/coupons', 'coupons.edit'],
+  ['POST', '/coupons', 'coupons.edit'],
+  ['PATCH', '/coupons/:id', 'coupons.edit'],
+  ['DELETE', '/coupons/:id', 'coupons.edit'],
+
   ['GET', '/customers', 'customers.view'],
   ['GET', '/customers/:id', 'customers.view'],
   ['PATCH', '/customers/:id/status', 'customers.edit'],
