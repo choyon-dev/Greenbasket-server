@@ -12,6 +12,8 @@ import { createCartRouter } from './modules/cart/cart.routes.js';
 import { createCategoriesRouter } from './modules/categories/category.routes.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
 import { createOrdersRouter } from './modules/orders/order.routes.js';
+import type { PaymentGateway } from './modules/payments/payment-gateway.js';
+import { createSslcommerzRouter } from './modules/payments/sslcommerz.routes.js';
 import { createCatalogueRouter } from './modules/products/catalogue.routes.js';
 import { createSettingsRouter } from './modules/settings/settings.routes.js';
 import type { ImageStorage } from './modules/uploads/image-storage.js';
@@ -25,6 +27,8 @@ export interface AppDependencies {
   identityProvider: IdentityProvider;
   /** Null when uploads are not configured. */
   imageStorage: ImageStorage | null;
+  /** Null when only Cash on Delivery is offered. */
+  paymentGateway: PaymentGateway | null;
 }
 
 /** Builds the HTTP app without opening a port or a connection, so tests can create their own. */
@@ -33,9 +37,11 @@ export function createApp({
   logger,
   identityProvider,
   imageStorage,
+  paymentGateway,
 }: AppDependencies): Express {
   const app = express();
   const authenticate = createAuthenticate(identityProvider);
+  const isOnlinePaymentEnabled = paymentGateway !== null;
 
   // Needed for correct client IPs, which the rate limiters depend on.
   app.set('trust proxy', config.TRUST_PROXY_HOPS);
@@ -52,11 +58,20 @@ export function createApp({
 
   app.use('/api/auth', createAuthRouter(identityProvider));
   app.use('/api/me', createProfileRouter(authenticate));
-  app.use('/api/settings', createSettingsRouter());
+  app.use('/api/settings', createSettingsRouter(isOnlinePaymentEnabled));
   app.use('/api/categories', createCategoriesRouter());
   app.use('/api/products', createCatalogueRouter());
   app.use('/api/cart', createCartRouter(authenticate));
-  app.use('/api/orders', createOrdersRouter(authenticate));
+  app.use('/api/orders', createOrdersRouter({ authenticate, isOnlinePaymentEnabled }));
+  app.use(
+    '/api/payments/sslcommerz',
+    createSslcommerzRouter({
+      authenticate,
+      gateway: paymentGateway,
+      logger,
+      clientUrl: config.CLIENT_URL,
+    }),
+  );
   app.use('/api/admin', createAdminRouter({ authenticate, imageStorage }));
 
   app.use(handleUnknownRoute);

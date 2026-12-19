@@ -3,8 +3,10 @@ import { conflict, notFound } from '../../shared/errors/app-error.js';
 import type { Page } from '../../shared/http/pagination.js';
 import { createSearchFilter } from '../../shared/text/search.js';
 import { startOfDhakaDay } from '../../shared/time/dhaka-time.js';
+import { toAdminPayment } from '../payments/payment.mapper.js';
 import { PaymentModel } from '../payments/payment.model.js';
-import { describeOrder, findOrders } from './order-query.service.js';
+import { findOrders, getOrderPayments } from './order-query.service.js';
+import { toOrderDetails } from './order.mapper.js';
 import { OrderModel, type Order, type OrderDocument } from './order.model.js';
 import type { AdminOrderQuery } from './order.schema.js';
 
@@ -71,8 +73,10 @@ export function collectCash(orderId: string, adminId: Types.ObjectId): Promise<O
 
 /** Adds what only the administrator may see. */
 export async function describeOrderForAdmin(order: OrderDocument) {
+  const payments = await getOrderPayments(order);
   return {
-    ...(await describeOrder(order)),
+    ...toOrderDetails(order),
+    payments: payments.map(toAdminPayment),
     customerId: order.customerId.toString(),
     customerEmail: order.customerEmail,
     statusHistory: order.statusHistory.map(({ status, changedAt, changedBy, reason }) => ({

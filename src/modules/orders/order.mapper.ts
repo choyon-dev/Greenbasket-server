@@ -9,6 +9,7 @@ export function toOrderSummary(order: OrderDocument) {
     paymentStatus: order.paymentStatus,
     itemCount: order.items.reduce((count, { quantity }) => count + quantity, 0),
     grandTotal: order.grandTotal,
+    paymentExpiresAt: order.paymentExpiresAt,
     createdAt: order.createdAt,
   };
 }

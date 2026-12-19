@@ -10,6 +10,13 @@ import { createOrderNumber } from './order-number.js';
 import { OrderModel, type OrderDocument } from './order.model.js';
 import type { PlaceOrderInput } from './order.schema.js';
 
+/** How long an unpaid online order keeps its stock and accepts new payment attempts. */
+const PAYMENT_WINDOW_MS = 30 * 60_000;
+
+/** Limits of the payment provider, in paisa: ৳10 to ৳500,000. */
+const MIN_ONLINE_TOTAL = 10_00;
+const MAX_ONLINE_TOTAL = 500_000_00;
+
 interface PlacedOrder {
   order: OrderDocument;
   /** False when this request repeated an earlier one. */
@@ -40,6 +47,14 @@ export async function placeOrder(
       throw conflict('The total has changed. Please review your order again.', 'QUOTE_CHANGED');
     }
 
+    const isOnline = input.paymentMethod === 'sslcommerz';
+    if (
+      isOnline &&
+      (totals.grandTotal < MIN_ONLINE_TOTAL || totals.grandTotal > MAX_ONLINE_TOTAL)
+    ) {
+      throw conflict('This total cannot be paid online.', 'PAYMENT_NOT_POSSIBLE');
+    }
+
     const now = new Date();
     const order = new OrderModel({
       orderNumber: createOrderNumber(now),
@@ -62,6 +77,7 @@ export async function placeOrder(
       statusHistory: [{ status: 'pending', changedBy: customer._id, changedAt: now }],
       paymentMethod: input.paymentMethod,
       paymentStatus: 'unpaid',
+      paymentExpiresAt: isOnline ? new Date(now.getTime() + PAYMENT_WINDOW_MS) : null,
     });
 
     for (const { productId, quantity } of order.items) {
@@ -78,13 +94,16 @@ export async function placeOrder(
     }
 
     await order.save({ session });
-    await new PaymentModel({
-      orderId: order._id,
-      provider: 'cod',
-      transactionId: `COD-${order.orderNumber}`,
-      amount: order.grandTotal,
-      status: 'unpaid',
-    }).save({ session });
+    // An online payment gets its record when the customer starts to pay.
+    if (!isOnline) {
+      await new PaymentModel({
+        orderId: order._id,
+        provider: 'cod',
+        transactionId: `COD-${order.orderNumber}`,
+        amount: order.grandTotal,
+        status: 'unpaid',
+      }).save({ session });
+    }
     await CartModel.updateOne({ customerId: customer._id }, { items: [] }, { session });
 
     return { order, isNew: true };

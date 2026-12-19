@@ -14,13 +14,20 @@ export interface Payment {
   provider: PaymentMethod;
   /** Created by us, and sent to the provider for online payments. */
   transactionId: string;
+  /** The provider's own reference. */
+  providerReference: string | null;
   amount: number;
   currency: 'BDT';
   status: PaymentStatus;
   refundStatus: RefundStatus;
+  /** Money arrived, but the provider advises a check. Such an order is not confirmed by itself. */
+  isHighRisk: boolean;
   paidAt: Date | null;
-  /** The administrator who recorded the cash, or null. */
+  refundedAt: Date | null;
+  refundReference: string | null;
+  /** The administrator who recorded the cash or the refund, or null. */
   recordedBy: Types.ObjectId | null;
+  createdAt: Date;
 }
 
 export type PaymentDocument = HydratedDocument<Payment>;
@@ -30,14 +37,21 @@ const paymentSchema = new Schema<Payment>(
     orderId: { type: Schema.Types.ObjectId, ref: 'Order', required: true, index: true },
     provider: { type: String, enum: PAYMENT_METHODS, required: true },
     transactionId: { type: String, required: true, unique: true },
+    providerReference: { type: String, default: null },
     amount: { type: Number, required: true, min: 0 },
     currency: { type: String, enum: ['BDT'], default: 'BDT' },
     status: { type: String, enum: PAYMENT_STATUSES, required: true },
     refundStatus: { type: String, enum: REFUND_STATUSES, default: 'none' },
+    isHighRisk: { type: Boolean, default: false },
     paidAt: { type: Date, default: null },
+    refundedAt: { type: Date, default: null },
+    refundReference: { type: String, default: null },
     recordedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
   },
   { timestamps: true },
 );
+
+paymentSchema.index({ status: 1, createdAt: -1 });
+paymentSchema.index({ refundStatus: 1, createdAt: -1 });
 
 export const PaymentModel = model<Payment>('Payment', paymentSchema);

@@ -15,7 +15,7 @@ export const placeOrderSchema = z.strictObject({
       .nullish()
       .transform((note) => note || null),
   }),
-  paymentMethod: z.literal('cod'),
+  paymentMethod: z.enum(PAYMENT_METHODS),
   /** The total that the customer saw. It is compared with the real total and never charged. */
   expectedTotal: z.int().min(0),
 });

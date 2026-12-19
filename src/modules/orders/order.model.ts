@@ -49,6 +49,8 @@ export interface Order extends OrderTotals {
   statusHistory: StatusChange[];
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
+  /** Online orders only: the last moment to start a payment. */
+  paymentExpiresAt: Date | null;
   /** Set once, when the items went back to stock. */
   stockRestoredAt: Date | null;
   createdAt: Date;
@@ -103,6 +105,7 @@ const orderSchema = new Schema<Order>(
     ],
     paymentMethod: { type: String, enum: PAYMENT_METHODS, required: true },
     paymentStatus: { type: String, enum: PAYMENT_STATUSES, required: true },
+    paymentExpiresAt: { type: Date, default: null },
     stockRestoredAt: { type: Date, default: null },
   },
   { timestamps: true },
@@ -112,5 +115,10 @@ orderSchema.index({ customerId: 1, idempotencyKey: 1 }, { unique: true });
 orderSchema.index({ customerId: 1, createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: -1 });
 orderSchema.index({ createdAt: -1 });
+// Finds unpaid online orders for the clean-up job. COD orders are not in this index.
+orderSchema.index(
+  { paymentExpiresAt: 1 },
+  { partialFilterExpression: { paymentExpiresAt: { $type: 'date' }, status: 'pending' } },
+);
 
 export const OrderModel = model<Order>('Order', orderSchema);

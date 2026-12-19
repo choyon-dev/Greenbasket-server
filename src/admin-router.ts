@@ -3,6 +3,7 @@ import { requireRole } from './modules/auth/authenticate.js';
 import { createAdminCategoriesRouter } from './modules/categories/category.routes.js';
 import { createAdminInventoryRouter } from './modules/inventory/inventory.routes.js';
 import { createAdminOrdersRouter } from './modules/orders/order-admin.routes.js';
+import { createAdminPaymentsRouter } from './modules/payments/payment-admin.routes.js';
 import { createAdminProductsRouter } from './modules/products/product-admin.routes.js';
 import { createAdminSettingsRouter } from './modules/settings/settings.routes.js';
 import type { ImageStorage } from './modules/uploads/image-storage.js';
@@ -20,6 +21,7 @@ export function createAdminRouter({ authenticate, imageStorage }: AdminRouterOpt
   router.use(authenticate, requireRole('admin'));
   router.use('/categories', createAdminCategoriesRouter());
   router.use('/orders', createAdminOrdersRouter());
+  router.use('/payments', createAdminPaymentsRouter());
   router.use('/products', createAdminProductsRouter(), createAdminInventoryRouter());
   router.use('/settings', createAdminSettingsRouter());
   router.use('/uploads', createUploadsRouter(imageStorage));

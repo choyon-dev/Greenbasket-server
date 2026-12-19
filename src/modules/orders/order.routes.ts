@@ -1,4 +1,5 @@
 import { Router, type RequestHandler } from 'express';
+import { AppError } from '../../shared/errors/app-error.js';
 import { sendData, sendPage } from '../../shared/http/responses.js';
 import { createRateLimiter } from '../../shared/middleware/rate-limit.js';
 import { parseIdParam } from '../../shared/validation/common-schemas.js';
@@ -16,7 +17,15 @@ import {
 } from './order.schema.js';
 import { placeOrder } from './place-order.service.js';
 
-export function createOrdersRouter(authenticate: RequestHandler): Router {
+interface OrdersRouterOptions {
+  authenticate: RequestHandler;
+  isOnlinePaymentEnabled: boolean;
+}
+
+export function createOrdersRouter({
+  authenticate,
+  isOnlinePaymentEnabled,
+}: OrdersRouterOptions): Router {
   const router = Router();
 
   router.use(authenticate, requireRole('customer'));
@@ -29,6 +38,9 @@ export function createOrdersRouter(authenticate: RequestHandler): Router {
   router.post('/', createRateLimiter({ windowMinutes: 15, limit: 20 }), async (req, res) => {
     const { idempotencyKey } = placeOrderHeadersSchema.parse(req.headers);
     const input = placeOrderSchema.parse(req.body);
+    if (input.paymentMethod !== 'cod' && !isOnlinePaymentEnabled) {
+      throw new AppError(503, 'FEATURE_UNAVAILABLE', 'Online payment is not available.');
+    }
     const { order, isNew } = await placeOrder(getCurrentUser(req), input, idempotencyKey);
     sendData(res, await describeOrder(order), isNew ? 201 : 200);
   });

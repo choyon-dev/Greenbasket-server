@@ -1,7 +1,8 @@
 import type { QueryFilter, Types } from 'mongoose';
 import { notFound } from '../../shared/errors/app-error.js';
 import { getSkip, type Page, type PageRequest } from '../../shared/http/pagination.js';
-import { PaymentModel } from '../payments/payment.model.js';
+import { toPayment } from '../payments/payment.mapper.js';
+import { PaymentModel, type PaymentDocument } from '../payments/payment.model.js';
 import { toOrderDetails } from './order.mapper.js';
 import { OrderModel, type Order, type OrderDocument } from './order.model.js';
 
@@ -29,18 +30,15 @@ export async function getCustomerOrder(
   return order;
 }
 
+export function getOrderPayments(order: OrderDocument): Promise<PaymentDocument[]> {
+  return PaymentModel.find({ orderId: order._id }).sort({ createdAt: 1 });
+}
+
 /** The order together with its payments, as a customer may see it. */
 export async function describeOrder(order: OrderDocument) {
-  const payments = await PaymentModel.find({ orderId: order._id }).sort({ createdAt: 1 });
+  const payments = await getOrderPayments(order);
   return {
     ...toOrderDetails(order),
-    payments: payments.map((payment) => ({
-      id: payment.id,
-      provider: payment.provider,
-      amount: payment.amount,
-      status: payment.status,
-      refundStatus: payment.refundStatus,
-      paidAt: payment.paidAt,
-    })),
+    payments: payments.map(toPayment),
   };
 }

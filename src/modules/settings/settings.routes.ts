@@ -8,11 +8,11 @@ import {
   updateSettings,
 } from './settings.service.js';
 
-export function createSettingsRouter(): Router {
+export function createSettingsRouter(isOnlinePaymentEnabled: boolean): Router {
   const router = Router();
 
   router.get('/', async (_req, res) => {
-    sendData(res, toPublicSettings(await getSettings()));
+    sendData(res, { ...toPublicSettings(await getSettings()), isOnlinePaymentEnabled });
   });
 
   return router;

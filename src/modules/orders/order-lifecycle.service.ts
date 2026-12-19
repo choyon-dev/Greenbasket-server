@@ -30,7 +30,11 @@ async function changeOrder(
   });
 }
 
-function applyStatus(order: OrderDocument, { status, actorId, reason = null }: StatusUpdate): void {
+/** Does not save. The caller must run it on an order that was read in the same transaction. */
+export function applyStatus(
+  order: OrderDocument,
+  { status, actorId, reason = null }: StatusUpdate,
+): void {
   if (!canChangeStatus(order.status, status)) {
     throw conflict(
       `An order cannot change from ${order.status} to ${status}.`,
@@ -107,5 +111,18 @@ export function cancelOwnOrder(
       );
     }
     await cancel(order, { actorId: customerId, reason }, session);
+  });
+}
+
+/** Cancels an order whose time to pay is over, unless a payment arrived or is still open. */
+export function expireUnpaidOrder(orderId: Types.ObjectId): Promise<OrderDocument> {
+  return changeOrder(orderId, async (order, session) => {
+    const hasOpenAttempt = await PaymentModel.exists({
+      orderId: order._id,
+      status: 'pending',
+    }).session(session);
+    if (order.status !== 'pending' || order.paymentStatus === 'paid' || hasOpenAttempt) return;
+
+    await cancel(order, { actorId: null, reason: 'Payment was not completed in time.' }, session);
   });
 }
