@@ -36,10 +36,11 @@ async function assertCategoryExists(categoryId: string): Promise<void> {
 }
 
 /** The same rules as `getStockStatus`, written as database filters. */
-const STOCK_FILTERS: Record<StockStatus, QueryFilter<Product>> = {
+const STOCK_FILTERS: Record<StockStatus | 'needs_restock', QueryFilter<Product>> = {
   out_of_stock: { stock: 0 },
   low_stock: { stock: { $gt: 0 }, $expr: { $lte: ['$stock', '$lowStockThreshold'] } },
   in_stock: { $expr: { $gt: ['$stock', '$lowStockThreshold'] } },
+  needs_restock: { $expr: { $lte: ['$stock', '$lowStockThreshold'] } },
 };
 
 export async function listProductsForAdmin(

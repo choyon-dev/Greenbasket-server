@@ -59,7 +59,8 @@ export const adminProductQuerySchema = z.object({
   ...paginationFields,
   search: z.string().trim().max(100).default(''),
   categoryId: objectIdSchema.optional(),
-  stockStatus: z.enum(['in_stock', 'low_stock', 'out_of_stock']).optional(),
+  /** `needs_restock` is low or out of stock. */
+  stockStatus: z.enum(['in_stock', 'low_stock', 'out_of_stock', 'needs_restock']).optional(),
   isArchived: booleanQuerySchema.default(false),
 });
 
