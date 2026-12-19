@@ -4,6 +4,7 @@ import { sendData } from '../../shared/http/responses.js';
 import { noteActivity } from '../activity/activity.service.js';
 import { asTaka, asText, describeChanges } from '../activity/describe-changes.js';
 import { getCurrentUser } from '../auth/authenticate.js';
+import { hasPublicPosts } from '../content/content-page.service.js';
 import type { Services } from '../integrations/services.js';
 import { updateSettingsSchema } from './settings.schema.js';
 import {
@@ -25,17 +26,19 @@ export function createSettingsRouter({
   const router = Router();
 
   router.get('/', async (_req, res) => {
-    const [settings, gateway, assistant] = await Promise.all([
+    const [settings, gateway, assistant, hasPosts] = await Promise.all([
       getSettings(),
       services.getPaymentGateway(),
       services.getAssistantModel(),
+      hasPublicPosts(),
     ]);
     sendData(res, {
       ...toPublicSettings(settings),
-      // Optional features that the client must hide when they are not configured.
+      // Optional features that the client must hide when they are not configured or empty.
       isGoogleSignInEnabled,
       isOnlinePaymentEnabled: gateway !== null,
       isAssistantEnabled: assistant !== null,
+      hasBlog: hasPosts,
     });
   });
 

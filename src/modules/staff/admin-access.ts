@@ -25,6 +25,7 @@ export const ADMIN_ACCESS: readonly (readonly [Method, path: string, Permission]
 
   ['GET', '/categories', 'catalogue.view'],
   ['POST', '/categories', 'catalogue.edit'],
+  ['PUT', '/categories/order', 'catalogue.edit'],
   ['PATCH', '/categories/:id', 'catalogue.edit'],
   ['DELETE', '/categories/:id', 'catalogue.edit'],
   ['GET', '/products', 'catalogue.view'],
@@ -38,6 +39,17 @@ export const ADMIN_ACCESS: readonly (readonly [Method, path: string, Permission]
 
   ['GET', '/home-content', 'content.edit'],
   ['PATCH', '/home-content', 'content.edit'],
+  ['GET', '/pages', 'content.edit'],
+  ['POST', '/pages', 'content.edit'],
+  ['PUT', '/pages/order', 'content.edit'],
+  ['GET', '/pages/:id', 'content.edit'],
+  ['PATCH', '/pages/:id', 'content.edit'],
+  ['DELETE', '/pages/:id', 'content.edit'],
+  ['GET', '/posts', 'content.edit'],
+  ['POST', '/posts', 'content.edit'],
+  ['GET', '/posts/:id', 'content.edit'],
+  ['PATCH', '/posts/:id', 'content.edit'],
+  ['DELETE', '/posts/:id', 'content.edit'],
 
   ['GET', '/customers', 'customers.view'],
   ['GET', '/customers/:id', 'customers.view'],

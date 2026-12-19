@@ -5,6 +5,7 @@ const fields = {
   name: z.string().trim().min(2).max(80),
   /** Created from the name when it is not sent. */
   slug: slugSchema.optional(),
+  description: z.string().trim().min(1).max(300).nullable().optional(),
   imageUrl: imageUrlSchema.nullable().optional(),
   isActive: z.boolean().optional(),
 };

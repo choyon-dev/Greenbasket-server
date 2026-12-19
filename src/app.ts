@@ -9,6 +9,7 @@ import { createAuthenticate } from './modules/auth/authenticate.js';
 import type { IdentityProvider } from './modules/auth/identity-provider.js';
 import { createCartRouter } from './modules/cart/cart.routes.js';
 import { createCategoriesRouter } from './modules/categories/category.routes.js';
+import { createPagesRouter, createPostsRouter } from './modules/content/content-page.routes.js';
 import { createHomeRouter } from './modules/content/home.routes.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
 import type { IntegrationService } from './modules/integrations/integration.service.js';
@@ -93,6 +94,8 @@ export function createApp({
     createSettingsRouter({ services, isGoogleSignInEnabled: config.google !== undefined }),
   );
   app.use('/api/home', createHomeRouter());
+  app.use('/api/pages', createPagesRouter());
+  app.use('/api/posts', createPostsRouter());
   app.use('/api/categories', createCategoriesRouter());
   app.use('/api/products', createCatalogueRouter());
   app.use('/api/cart', createCartRouter(authenticate));

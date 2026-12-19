@@ -46,6 +46,15 @@ export const paginationFields = {
 /** A query flag such as `?inStock=true`. */
 export const booleanQuerySchema = z.enum(['true', 'false']).transform((value) => value === 'true');
 
+/** The IDs of a complete list in their new order. */
+export const idListSchema = z.strictObject({
+  ids: z
+    .array(objectIdSchema)
+    .min(1)
+    .max(500)
+    .refine((ids) => new Set(ids).size === ids.length, 'Send every ID only once.'),
+});
+
 const idParamsSchema = z.object({ id: objectIdSchema });
 
 export function parseIdParam(req: Request): string {

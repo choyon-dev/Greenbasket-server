@@ -1,20 +1,28 @@
+import { getNextPosition, savePositions } from '../../shared/database/positions.js';
 import { conflict, notFound } from '../../shared/errors/app-error.js';
 import { generateSlug } from '../../shared/validation/common-schemas.js';
 import { ProductModel } from '../products/product.model.js';
 import { CategoryModel, type CategoryDocument } from './category.model.js';
 import type { CreateCategoryInput, UpdateCategoryInput } from './category.schema.js';
 
+const CATEGORY_ORDER = { position: 1, name: 1 } as const;
+
 export function listActiveCategories(): Promise<CategoryDocument[]> {
-  return CategoryModel.find({ isActive: true }).sort({ name: 1 });
+  return CategoryModel.find({ isActive: true }).sort(CATEGORY_ORDER);
 }
 
 export function listAllCategories(): Promise<CategoryDocument[]> {
-  return CategoryModel.find().sort({ name: 1 });
+  return CategoryModel.find().sort(CATEGORY_ORDER);
 }
 
-export function createCategory(input: CreateCategoryInput): Promise<CategoryDocument> {
+export async function createCategory(input: CreateCategoryInput): Promise<CategoryDocument> {
   const slug = input.slug ?? generateSlug(input.name);
-  return CategoryModel.create({ ...input, slug });
+  const position = await getNextPosition(CategoryModel, {});
+  return CategoryModel.create({ ...input, slug, position });
+}
+
+export function arrangeCategories(ids: string[]): Promise<void> {
+  return savePositions(CategoryModel, {}, ids);
 }
 
 interface CategoryChange {
@@ -55,6 +63,7 @@ export function toPublicCategory(category: CategoryDocument) {
     id: category.id,
     name: category.name,
     slug: category.slug,
+    description: category.description,
     imageUrl: category.imageUrl,
   };
 }

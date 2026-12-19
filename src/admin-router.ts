@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import type { Logger } from './config/logger.js';
 import { createAdminCategoriesRouter } from './modules/categories/category.routes.js';
+import { createAdminContentRouter } from './modules/content/content-page.routes.js';
 import { createAdminHomeContentRouter } from './modules/content/home.routes.js';
 import { createAdminCustomersRouter } from './modules/customers/customer-admin.routes.js';
 import { createAdminDashboardRouter } from './modules/dashboard/dashboard.routes.js';
@@ -50,7 +51,9 @@ export function createAdminRouter({
     createAdminIntegrationsRouter(integrations, identityProvider, logger),
   );
   router.use('/orders', createAdminOrdersRouter());
+  router.use('/pages', createAdminContentRouter('page', logger));
   router.use('/payments', createAdminPaymentsRouter(services, logger));
+  router.use('/posts', createAdminContentRouter('post', logger));
   router.use('/products', createAdminProductsRouter(logger), createAdminInventoryRouter());
   router.use('/settings', createAdminSettingsRouter(logger));
   router.use('/staff', createAdminStaffRouter(invitations, identityProvider));

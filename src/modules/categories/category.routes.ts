@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import type { Logger } from '../../config/logger.js';
 import { sendData } from '../../shared/http/responses.js';
-import { parseIdParam } from '../../shared/validation/common-schemas.js';
+import { idListSchema, parseIdParam } from '../../shared/validation/common-schemas.js';
 import { noteActivity } from '../activity/activity.service.js';
 import { asText, asYesNo, describeChanges } from '../activity/describe-changes.js';
 import { getCurrentUser } from '../auth/authenticate.js';
 import { createCategorySchema, updateCategorySchema } from './category.schema.js';
 import {
+  arrangeCategories,
   createCategory,
   deleteCategory,
   listActiveCategories,
@@ -19,6 +20,7 @@ import {
 const LOGGED_FIELDS = {
   name: { label: 'Name', format: asText },
   slug: { label: 'Web address', format: asText },
+  description: { label: 'Description' },
   imageUrl: { label: 'Image' },
   isActive: { label: 'Show in the shop', format: asYesNo },
 };
@@ -50,6 +52,16 @@ export function createAdminCategoriesRouter(logger: Logger): Router {
       logger,
     );
     sendData(res, toAdminCategory(category), 201);
+  });
+
+  router.put('/order', async (req, res) => {
+    const { ids } = idListSchema.parse(req.body);
+    await arrangeCategories(ids);
+    await noteActivity(
+      { actorId: getCurrentUser(req)._id, action: 'category.arranged', target: 'All categories' },
+      logger,
+    );
+    sendData(res, (await listAllCategories()).map(toAdminCategory));
   });
 
   router.patch('/:id', async (req, res) => {
