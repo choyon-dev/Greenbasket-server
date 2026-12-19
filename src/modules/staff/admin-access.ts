@@ -15,7 +15,9 @@ export const ADMIN_ACCESS: readonly (readonly [Method, path: string, Permission]
 
   ['GET', '/orders', 'orders.view'],
   ['GET', '/orders/counts', 'orders.view'],
+  ['GET', '/orders/export', 'orders.export'],
   ['GET', '/orders/:id', 'orders.view'],
+  ['POST', '/orders/:id/notes', 'orders.note'],
   ['PATCH', '/orders/:id/status', 'orders.advance'],
   ['POST', '/orders/:id/cancel', 'orders.cancel'],
   ['POST', '/orders/:id/collect-cash', 'orders.collectCash'],

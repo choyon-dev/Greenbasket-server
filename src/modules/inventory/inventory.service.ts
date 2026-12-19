@@ -35,6 +35,12 @@ export async function changeStock(
     throw conflict(`Only ${current.stock} of ${current.name} left in stock.`, 'INSUFFICIENT_STOCK');
   }
 
+  // There is enough again, so the next time it runs low is worth a new warning.
+  if (product.lowStockNotifiedAt && product.stock > product.lowStockThreshold) {
+    product.lowStockNotifiedAt = null;
+    await product.save({ session });
+  }
+
   await StockMovementModel.create(
     [{ productId: product._id, change, stockAfter: product.stock, ...details }],
     { session },

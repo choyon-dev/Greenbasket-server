@@ -24,9 +24,9 @@ function getDateFilter({ from, to }: AdminOrderQuery): QueryFilter<Order> {
   };
 }
 
-export function searchOrders(query: AdminOrderQuery): Promise<Page<OrderDocument>> {
+export function createAdminOrderFilter(query: AdminOrderQuery): QueryFilter<Order> {
   const { search, customerId, status, paymentMethod, paymentStatus } = query;
-  const filter: QueryFilter<Order> = {
+  return {
     ...createSearchFilter<Order>(search, [
       'orderNumber',
       'customerEmail',
@@ -39,7 +39,10 @@ export function searchOrders(query: AdminOrderQuery): Promise<Page<OrderDocument
     ...(paymentMethod && { paymentMethod }),
     ...(paymentStatus && { paymentStatus }),
   };
-  return findOrders(filter, query);
+}
+
+export function searchOrders(query: AdminOrderQuery): Promise<Page<OrderDocument>> {
+  return findOrders(createAdminOrderFilter(query), query);
 }
 
 export async function getOrderForAdmin(orderId: string): Promise<OrderDocument> {
@@ -73,33 +76,59 @@ export function collectCash(orderId: string, adminId: Types.ObjectId): Promise<O
   });
 }
 
-/** Names of the people in the history. A change without a person was made by the system. */
-async function describeHistory({ statusHistory }: OrderDocument) {
+/** Notes are only added. They cannot be changed or removed. */
+export async function addOrderNote(
+  orderId: string,
+  text: string,
+  authorId: Types.ObjectId,
+): Promise<OrderDocument> {
+  const order = await OrderModel.findByIdAndUpdate(
+    orderId,
+    { $push: { notes: { text, authorId, createdAt: new Date() } } },
+    { returnDocument: 'after' },
+  );
+  if (!order) throw notFound('This order does not exist.');
+  return order;
+}
+
+type Person = { id: string; name: string; role: string } | null;
+
+/** Finds the people who worked on an order. A change without a person was made by the system. */
+async function findPeople({ statusHistory, notes }: OrderDocument) {
   const people = await UserModel.find({
-    _id: { $in: statusHistory.flatMap(({ changedBy }) => changedBy ?? []) },
+    _id: {
+      $in: [
+        ...statusHistory.flatMap(({ changedBy }) => changedBy ?? []),
+        ...notes.map(({ authorId }) => authorId),
+      ],
+    },
   });
   const peopleById = new Map(people.map((person) => [person.id, person]));
-
-  return statusHistory.map(({ status, changedAt, changedBy, reason }) => {
-    const person = changedBy && peopleById.get(changedBy.toString());
-    return {
-      status,
-      changedAt,
-      changedBy: person ? { id: person.id, name: person.name, role: person.role } : null,
-      reason,
-    };
-  });
+  return (id: Types.ObjectId | null): Person => {
+    const person = id && peopleById.get(id.toString());
+    return person ? { id: person.id, name: person.name, role: person.role } : null;
+  };
 }
 
 /** Adds what only the administrator may see. */
 export async function describeOrderForAdmin(order: OrderDocument) {
-  const payments = await getOrderPayments(order);
+  const [payments, getPerson] = await Promise.all([getOrderPayments(order), findPeople(order)]);
   return {
     ...toOrderDetails(order),
     payments: payments.map(toAdminPayment),
     actions: getAdminActions(order),
     customerId: order.customerId.toString(),
     customerEmail: order.customerEmail,
-    statusHistory: await describeHistory(order),
+    statusHistory: order.statusHistory.map(({ status, changedAt, changedBy, reason }) => ({
+      status,
+      changedAt,
+      changedBy: getPerson(changedBy),
+      reason,
+    })),
+    notes: order.notes.map(({ text, authorId, createdAt }) => ({
+      text,
+      author: getPerson(authorId),
+      createdAt,
+    })),
   };
 }

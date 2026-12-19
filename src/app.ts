@@ -14,6 +14,7 @@ import { createHomeRouter } from './modules/content/home.routes.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
 import type { IntegrationService } from './modules/integrations/integration.service.js';
 import type { Services } from './modules/integrations/services.js';
+import { Notifier } from './modules/notifications/notifier.js';
 import { createOrdersRouter } from './modules/orders/order.routes.js';
 import { createPaymentsRouter, createPaymentWebhook } from './modules/payments/payment.routes.js';
 import { createCatalogueRouter } from './modules/products/catalogue.routes.js';
@@ -66,6 +67,8 @@ export function createApp({
     clientUrl: config.CLIENT_URL,
   });
 
+  const notifier = new Notifier({ services, logger, clientUrl: config.CLIENT_URL });
+
   // Needed for correct client IPs, which the rate limiters depend on.
   app.set('trust proxy', config.TRUST_PROXY_HOPS);
 
@@ -83,7 +86,7 @@ export function createApp({
   app.all('/api/auth/{*path}', authHandler);
 
   // The signature of a notification covers the unchanged body.
-  app.post('/api/payments/webhook', createPaymentWebhook(services, logger));
+  app.post('/api/payments/webhook', createPaymentWebhook(services, notifier, logger));
 
   app.use(express.json({ limit: '100kb' }));
 
@@ -99,8 +102,8 @@ export function createApp({
   app.use('/api/categories', createCategoriesRouter());
   app.use('/api/products', createCatalogueRouter());
   app.use('/api/cart', createCartRouter(authenticate));
-  app.use('/api/orders', createOrdersRouter({ authenticate, services }));
-  app.use('/api/payments', createPaymentsRouter({ authenticate, services, logger }));
+  app.use('/api/orders', createOrdersRouter({ authenticate, services, notifier }));
+  app.use('/api/payments', createPaymentsRouter({ authenticate, services, notifier, logger }));
   app.use('/api/staff-invitations', createStaffInvitationsRouter(invitations));
   app.use('/api/assistant', createAssistantRouter(services, logger));
   app.use(
@@ -111,6 +114,7 @@ export function createApp({
       services,
       integrations,
       invitations,
+      notifier,
       logger,
     }),
   );

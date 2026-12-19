@@ -20,6 +20,7 @@ export const ACTIVITY_TITLES = {
   'settings.updated': 'Changed store settings',
   'customer.activated': 'Activated customer',
   'customer.deactivated': 'Deactivated customer',
+  'orders.exported': 'Exported orders',
   'payment.refunded': 'Refunded payment',
   'integration.saved': 'Changed keys',
   'integration.removed': 'Removed keys',

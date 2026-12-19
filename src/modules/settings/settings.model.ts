@@ -17,6 +17,8 @@ export interface StoreSettings {
   deliveryAreas: string[];
   deliveryNote: string | null;
   defaultLowStockThreshold: number;
+  /** Receives warnings about low stock. Null switches them off. */
+  notificationEmail: string | null;
   currency: 'BDT';
 }
 
@@ -40,6 +42,7 @@ const settingsSchema = new Schema<StoreSettings>(
     deliveryAreas: { type: [String], default: [] },
     deliveryNote: { type: String, default: null },
     defaultLowStockThreshold: { type: Number, default: 5, min: 0 },
+    notificationEmail: { type: String, default: null },
     currency: { type: String, enum: ['BDT'], default: 'BDT' },
   },
   { timestamps: true },

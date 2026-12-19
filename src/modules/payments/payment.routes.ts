@@ -5,6 +5,7 @@ import { sendData } from '../../shared/http/responses.js';
 import { createRateLimiter } from '../../shared/middleware/rate-limit.js';
 import { getCurrentUser, requireRole } from '../auth/authenticate.js';
 import { describeOrder } from '../orders/order-query.service.js';
+import type { Notifier } from '../notifications/notifier.js';
 import { requireService, type Services } from '../integrations/services.js';
 import type { PaymentGateway } from './payment-gateway.js';
 import { refreshPayment, startPayment } from './payment-session.service.js';
@@ -20,7 +21,11 @@ async function getGateway(services: Services): Promise<PaymentGateway> {
  * Receives notifications of the payment provider. It needs the unchanged body to check the
  * signature, so it must be mounted before the JSON parser.
  */
-export function createPaymentWebhook(services: Services, logger: Logger): RequestHandler[] {
+export function createPaymentWebhook(
+  services: Services,
+  notifier: Notifier,
+  logger: Logger,
+): RequestHandler[] {
   const handler: RequestHandler = async (req, res) => {
     const gateway = await getGateway(services);
 
@@ -34,7 +39,10 @@ export function createPaymentWebhook(services: Services, logger: Logger): Reques
 
     // An error status here makes the provider send the notification again.
     const payment = sessionId && (await PaymentModel.findOne({ sessionId }));
-    if (payment) await settlePayment(gateway, logger, payment);
+    if (payment) {
+      await settlePayment(gateway, logger, payment);
+      notifier.orderChanged(payment.orderId);
+    }
     sendData(res, { received: true });
   };
   return [express.raw({ type: 'application/json', limit: '500kb' }), handler];
@@ -43,12 +51,14 @@ export function createPaymentWebhook(services: Services, logger: Logger): Reques
 interface PaymentsRouterOptions {
   authenticate: RequestHandler;
   services: Services;
+  notifier: Notifier;
   logger: Logger;
 }
 
 export function createPaymentsRouter({
   authenticate,
   services,
+  notifier,
   logger,
 }: PaymentsRouterOptions): Router {
   const router = Router();
@@ -70,6 +80,7 @@ export function createPaymentsRouter({
     const gateway = await getGateway(services);
     const { orderId } = orderPaymentSchema.parse(req.body);
     const order = await refreshPayment(gateway, logger, orderId, getCurrentUser(req)._id);
+    notifier.orderChanged(order._id);
     sendData(res, await describeOrder(order));
   });
 

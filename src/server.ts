@@ -10,6 +10,7 @@ import { createLogEmailSender } from './modules/email/log-email-sender.js';
 import { listOpenRouterModels } from './integrations/openrouter/openrouter-models.js';
 import { IntegrationStore } from './modules/integrations/integration-store.js';
 import { IntegrationService } from './modules/integrations/integration.service.js';
+import { Notifier } from './modules/notifications/notifier.js';
 import { cleanUpPayments } from './modules/payments/expiry.service.js';
 import { getStoreName } from './modules/settings/settings.service.js';
 import { ensureOwnerExists } from './modules/staff/first-owner.js';
@@ -55,10 +56,14 @@ const app = createApp({
   integrations,
 });
 
+const notifier = new Notifier({ services, logger, clientUrl: env.CLIENT_URL });
 const stopPaymentCleanUp = repeat(async () => {
   try {
     const paymentGateway = await services.getPaymentGateway();
-    if (paymentGateway) await cleanUpPayments(paymentGateway, logger);
+    if (!paymentGateway) return;
+    for (const orderId of await cleanUpPayments(paymentGateway, logger)) {
+      notifier.orderChanged(orderId);
+    }
   } catch (error) {
     logger.error({ err: error }, 'Payment clean-up failed');
   }

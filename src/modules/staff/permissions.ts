@@ -7,6 +7,8 @@ export const PERMISSIONS = [
   'orders.advance',
   'orders.cancel',
   'orders.collectCash',
+  'orders.note',
+  'orders.export',
   'payments.view',
   'payments.refund',
   'catalogue.view',
@@ -47,6 +49,8 @@ export const STAFF_TYPE_DESCRIPTIONS: Record<StaffType, StaffTypeDescription> = 
       'orders.advance',
       'orders.cancel',
       'orders.collectCash',
+      'orders.note',
+      'orders.export',
       'payments.view',
       'catalogue.view',
       'catalogue.edit',
@@ -63,7 +67,7 @@ export const STAFF_TYPE_DESCRIPTIONS: Record<StaffType, StaffTypeDescription> = 
   order_staff: {
     label: 'Order staff',
     description: 'Prepares orders and hands them to delivery.',
-    permissions: ['orders.view', 'orders.advance', 'catalogue.view'],
+    permissions: ['orders.view', 'orders.advance', 'orders.note', 'catalogue.view'],
   },
 };
 

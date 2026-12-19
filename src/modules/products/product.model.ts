@@ -23,6 +23,8 @@ export interface Product {
   /** Changed only through the inventory service, never by editing the product. */
   stock: number;
   lowStockThreshold: number;
+  /** Set when the store was told that the stock is low, until there is enough again. */
+  lowStockNotifiedAt: Date | null;
   isPublished: boolean;
   isActive: boolean;
   archivedAt: Date | null;
@@ -47,6 +49,7 @@ const productSchema = new Schema<Product>(
     offerEndsAt: { type: Date, default: null },
     stock: { type: Number, default: 0, min: 0 },
     lowStockThreshold: { type: Number, required: true, min: 0 },
+    lowStockNotifiedAt: { type: Date, default: null },
     isPublished: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
     archivedAt: { type: Date, default: null },

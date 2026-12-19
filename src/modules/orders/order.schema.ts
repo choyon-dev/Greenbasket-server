@@ -39,6 +39,8 @@ const reasonSchema = z.string().trim().min(3, 'Enter a short reason.').max(300);
 
 export const adminCancelSchema = z.strictObject({ reason: reasonSchema });
 
+export const orderNoteSchema = z.strictObject({ text: z.string().trim().min(1).max(500) });
+
 export const customerCancelSchema = z.strictObject({ reason: reasonSchema.optional() });
 
 export const adminOrderQuerySchema = z

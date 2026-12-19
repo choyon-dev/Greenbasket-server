@@ -11,6 +11,7 @@ import { createAdminIntegrationsRouter } from './modules/integrations/integratio
 import type { IntegrationService } from './modules/integrations/integration.service.js';
 import type { Services } from './modules/integrations/services.js';
 import { createAdminInventoryRouter } from './modules/inventory/inventory.routes.js';
+import type { Notifier } from './modules/notifications/notifier.js';
 import { createAdminOrdersRouter } from './modules/orders/order-admin.routes.js';
 import { createAdminPaymentsRouter } from './modules/payments/payment-admin.routes.js';
 import { createAdminProductsRouter } from './modules/products/product-admin.routes.js';
@@ -26,6 +27,7 @@ interface AdminRouterOptions {
   services: Services;
   integrations: IntegrationService;
   invitations: StaffInvitationService;
+  notifier: Notifier;
   logger: Logger;
 }
 
@@ -36,6 +38,7 @@ export function createAdminRouter({
   services,
   integrations,
   invitations,
+  notifier,
   logger,
 }: AdminRouterOptions): Router {
   const router = Router();
@@ -50,7 +53,7 @@ export function createAdminRouter({
     '/integrations',
     createAdminIntegrationsRouter(integrations, identityProvider, logger),
   );
-  router.use('/orders', createAdminOrdersRouter());
+  router.use('/orders', createAdminOrdersRouter(notifier, logger));
   router.use('/pages', createAdminContentRouter('page', logger));
   router.use('/payments', createAdminPaymentsRouter(services, logger));
   router.use('/posts', createAdminContentRouter('post', logger));

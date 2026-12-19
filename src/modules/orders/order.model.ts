@@ -37,6 +37,16 @@ export interface StatusChange {
   reason: string | null;
 }
 
+/** Internal. Customers never see notes. */
+export interface OrderNote {
+  text: string;
+  authorId: Types.ObjectId;
+  createdAt: Date;
+}
+
+export const ORDER_EMAILS = ['received', 'out_for_delivery', 'delivered', 'cancelled'] as const;
+export type OrderEmail = (typeof ORDER_EMAILS)[number];
+
 export interface Order extends OrderTotals {
   orderNumber: string;
   customerId: Types.ObjectId;
@@ -53,6 +63,8 @@ export interface Order extends OrderTotals {
   paymentExpiresAt: Date | null;
   /** Set once, when the items went back to stock. */
   stockRestoredAt: Date | null;
+  notes: OrderNote[];
+  emailsSent: OrderEmail[];
   createdAt: Date;
 }
 
@@ -107,6 +119,18 @@ const orderSchema = new Schema<Order>(
     paymentStatus: { type: String, enum: PAYMENT_STATUSES, required: true },
     paymentExpiresAt: { type: Date, default: null },
     stockRestoredAt: { type: Date, default: null },
+    notes: {
+      type: [
+        {
+          _id: false,
+          text,
+          authorId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+          createdAt: { type: Date, required: true },
+        },
+      ],
+      default: [],
+    },
+    emailsSent: { type: [{ type: String, enum: ORDER_EMAILS }], default: [] },
   },
   { timestamps: true },
 );

@@ -1,5 +1,6 @@
 import type { Logger } from '../../config/logger.js';
 import { AppError } from '../../shared/errors/app-error.js';
+import { formatTaka } from '../../shared/text/money.js';
 import { CategoryModel } from '../categories/category.model.js';
 import { findVisibleProducts, getVisibleProductFilter } from '../products/catalogue.service.js';
 import { getCurrentPrice } from '../products/current-price.js';
@@ -19,8 +20,6 @@ import { redactPersonalData } from './redact.js';
 /** One store has a small catalogue, so it is searched in memory. The limit bounds the work. */
 const MAX_CATALOGUE_SIZE = 2000;
 const MAX_CARDS = 8;
-
-const priceFormat = new Intl.NumberFormat('en-BD', { maximumFractionDigits: 2 });
 
 async function askModel(
   model: AssistantModel,
@@ -79,7 +78,7 @@ export async function answerQuestion(model: AssistantModel, logger: Logger, ques
         name,
         unit: product.unit,
         category: categoryName,
-        price: `৳${priceFormat.format(getCurrentPrice(product, now) / 100)}`,
+        price: formatTaka(getCurrentPrice(product, now)),
         isInStock: stock > 0,
       },
     ];

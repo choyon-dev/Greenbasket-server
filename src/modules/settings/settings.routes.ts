@@ -56,6 +56,7 @@ const LOGGED_FIELDS = {
   freeDeliveryThreshold: { label: 'Free delivery from', format: asTaka },
   deliveryAreas: { label: 'Delivery areas' },
   deliveryNote: { label: 'Note about delivery' },
+  notificationEmail: { label: 'Address for warnings', format: asText },
   defaultLowStockThreshold: { label: 'Low stock from', format: asText },
 };
 

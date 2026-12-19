@@ -42,6 +42,7 @@ export function toAdminSettings(settings: SettingsDocument) {
   return {
     ...toPublicSettings(settings),
     defaultLowStockThreshold: settings.defaultLowStockThreshold,
+    notificationEmail: settings.notificationEmail,
   };
 }
 

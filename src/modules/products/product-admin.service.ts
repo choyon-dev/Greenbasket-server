@@ -138,6 +138,7 @@ export async function updateProduct(
   // Checked after merging, because a request may contain only one of the two prices or days.
   assertValidPrices(product);
   assertValidOffer(product);
+  if (product.stock > product.lowStockThreshold) product.lowStockNotifiedAt = null;
   return product.save();
 }
 

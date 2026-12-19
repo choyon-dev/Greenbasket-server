@@ -4,6 +4,7 @@ import { createRateLimiter } from '../../shared/middleware/rate-limit.js';
 import { parseIdParam } from '../../shared/validation/common-schemas.js';
 import { getCurrentUser, requireRole } from '../auth/authenticate.js';
 import type { Services } from '../integrations/services.js';
+import type { Notifier } from '../notifications/notifier.js';
 import { getSettings } from '../settings/settings.service.js';
 import { prepareCheckout, toQuote } from './checkout.service.js';
 import { cancelOwnOrder } from './order-lifecycle.service.js';
@@ -20,9 +21,14 @@ import { placeOrder } from './place-order.service.js';
 interface OrdersRouterOptions {
   authenticate: RequestHandler;
   services: Services;
+  notifier: Notifier;
 }
 
-export function createOrdersRouter({ authenticate, services }: OrdersRouterOptions): Router {
+export function createOrdersRouter({
+  authenticate,
+  services,
+  notifier,
+}: OrdersRouterOptions): Router {
   const router = Router();
 
   router.use(authenticate, requireRole('customer'));
@@ -42,6 +48,10 @@ export function createOrdersRouter({ authenticate, services }: OrdersRouterOptio
       idempotencyKey,
       paymentGateway?.limits,
     );
+    if (isNew) {
+      notifier.orderChanged(order._id);
+      notifier.stockTaken(order.items.map(({ productId }) => productId));
+    }
     sendData(res, await describeOrder(order), isNew ? 201 : 200);
   });
 
@@ -62,6 +72,7 @@ export function createOrdersRouter({ authenticate, services }: OrdersRouterOptio
     // The reason is optional, so the request may have no body.
     const { reason = null } = customerCancelSchema.parse(req.body ?? {});
     const order = await cancelOwnOrder(id, getCurrentUser(req)._id, reason);
+    notifier.orderChanged(order._id);
     sendData(res, await describeOrder(order));
   });
 
