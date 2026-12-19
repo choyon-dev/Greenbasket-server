@@ -29,4 +29,9 @@ export const customerOrderQuerySchema = z.object({
   status: z.enum(ORDER_STATUSES).optional(),
 });
 
+/** Cancelling is a separate request, because it needs a reason and returns stock. */
+export const changeStatusSchema = z.strictObject({
+  status: z.enum(ORDER_STATUSES).exclude(['cancelled']),
+});
+
 export type PlaceOrderInput = z.infer<typeof placeOrderSchema>;
