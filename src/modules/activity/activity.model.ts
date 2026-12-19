@@ -8,6 +8,7 @@ export const ACTIVITY_TITLES = {
   'category.created': 'Created category',
   'category.updated': 'Changed category',
   'category.deleted': 'Deleted category',
+  'home.updated': 'Changed home page',
   'settings.updated': 'Changed store settings',
   'customer.activated': 'Activated customer',
   'customer.deactivated': 'Deactivated customer',

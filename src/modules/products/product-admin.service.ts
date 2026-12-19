@@ -1,5 +1,5 @@
 import mongoose, { type QueryFilter, type Types } from 'mongoose';
-import { AppError, notFound } from '../../shared/errors/app-error.js';
+import { invalidField, notFound } from '../../shared/errors/app-error.js';
 import { getSkip, type Page } from '../../shared/http/pagination.js';
 import { createSearchFilter } from '../../shared/text/search.js';
 import { generateSlug } from '../../shared/validation/common-schemas.js';
@@ -13,12 +13,6 @@ import type {
   CreateProductInput,
   UpdateProductInput,
 } from './product.schema.js';
-
-function invalidField(field: string, message: string): AppError {
-  return new AppError(400, 'VALIDATION_ERROR', 'Please check the submitted values.', [
-    { field, message },
-  ]);
-}
 
 function assertValidPrices({
   regularPrice,

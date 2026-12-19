@@ -36,6 +36,9 @@ export const ADMIN_ACCESS: readonly (readonly [Method, path: string, Permission]
   ['POST', '/products/:id/stock', 'stock.edit'],
   ['POST', '/uploads/images', 'catalogue.edit'],
 
+  ['GET', '/home-content', 'content.edit'],
+  ['PATCH', '/home-content', 'content.edit'],
+
   ['GET', '/customers', 'customers.view'],
   ['GET', '/customers/:id', 'customers.view'],
   ['PATCH', '/customers/:id/status', 'customers.edit'],

@@ -26,3 +26,10 @@ export const notFound = (message = 'The requested resource was not found.') =>
   new AppError(404, 'NOT_FOUND', message);
 
 export const conflict = (message: string, code = 'CONFLICT') => new AppError(409, code, message);
+
+/** A value that has the right form, but cannot be accepted, for example the ID of nothing. */
+export function invalidField(field: string, message: string): AppError {
+  return new AppError(400, 'VALIDATION_ERROR', 'Please check the submitted values.', [
+    { field, message },
+  ]);
+}

@@ -1,9 +1,9 @@
 import type { Logger } from '../../config/logger.js';
 import { AppError } from '../../shared/errors/app-error.js';
 import { CategoryModel } from '../categories/category.model.js';
-import { getVisibleProductFilter } from '../products/catalogue.service.js';
+import { findVisibleProducts, getVisibleProductFilter } from '../products/catalogue.service.js';
 import { toPublicProduct } from '../products/product.mapper.js';
-import { ProductModel, type ProductDocument } from '../products/product.model.js';
+import { ProductModel } from '../products/product.model.js';
 import { getStoreName } from '../settings/settings.service.js';
 import {
   AssistantQuotaError,
@@ -43,15 +43,6 @@ async function askModel(
       'The assistant cannot answer right now. Please try again.',
     );
   }
-}
-
-/** Reads the products again, so that cards show the current price and stock. */
-async function loadCards(productIds: string[]): Promise<ProductDocument[]> {
-  const products = await ProductModel.find({
-    $and: [await getVisibleProductFilter(), { _id: { $in: productIds } }],
-  });
-  const productsById = new Map(products.map((product) => [product.id, product]));
-  return productIds.flatMap((id) => productsById.get(id) ?? []);
 }
 
 export async function answerQuestion(model: AssistantModel, logger: Logger, question: string) {
@@ -104,7 +95,7 @@ export async function answerQuestion(model: AssistantModel, logger: Logger, ques
   const cardIds = [...new Set(answer.productIds)]
     .filter((id) => offeredIds.has(id))
     .slice(0, MAX_CARDS);
-  const cards = await loadCards(cardIds);
+  const cards = await findVisibleProducts(cardIds);
 
   return { reply: answer.reply, products: cards.map(toPublicProduct) };
 }

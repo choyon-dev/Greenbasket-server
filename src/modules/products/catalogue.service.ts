@@ -34,6 +34,10 @@ export async function getVisibleProductFilter(
   };
 }
 
+export const DISCOUNTED_FILTER: QueryFilter<Product> = {
+  $expr: { $lt: ['$sellingPrice', '$regularPrice'] },
+};
+
 function getPriceFilter({ minPrice, maxPrice }: ProductQuery): QueryFilter<Product> {
   if (minPrice === undefined && maxPrice === undefined) return {};
   return {
@@ -50,7 +54,7 @@ export async function listProducts(query: ProductQuery): Promise<Page<ProductDoc
     ...createSearchFilter<Product>(query.search, ['name', 'description']),
     ...getPriceFilter(query),
     ...(query.inStock && { stock: { $gt: 0 } }),
-    ...(query.discounted && { $expr: { $lt: ['$sellingPrice', '$regularPrice'] } }),
+    ...(query.discounted && DISCOUNTED_FILTER),
   };
 
   const [items, totalItems] = await Promise.all([
@@ -58,6 +62,25 @@ export async function listProducts(query: ProductQuery): Promise<Page<ProductDoc
     ProductModel.countDocuments(filter),
   ]);
   return { items, totalItems };
+}
+
+/** The newest products that customers may see and that match the filter. */
+export async function listNewestProducts(
+  filter: QueryFilter<Product>,
+  limit: number,
+): Promise<ProductDocument[]> {
+  return ProductModel.find({ $and: [await getVisibleProductFilter(), filter] })
+    .sort(SORT_ORDERS.newest)
+    .limit(limit);
+}
+
+/** The products that customers may see, in the order of the IDs. The others are left out. */
+export async function findVisibleProducts(ids: string[]): Promise<ProductDocument[]> {
+  const products = await ProductModel.find({
+    $and: [await getVisibleProductFilter(), { _id: { $in: ids } }],
+  });
+  const productsById = new Map(products.map((product) => [product.id, product]));
+  return ids.flatMap((id) => productsById.get(id) ?? []);
 }
 
 export async function getProductWithRelated(slugOrId: string) {
