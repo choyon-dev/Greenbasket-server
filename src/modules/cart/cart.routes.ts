@@ -4,7 +4,7 @@ import { getCurrentUser, requireRole } from '../auth/authenticate.js';
 import {
   cartItemParamsSchema,
   cartItemSchema,
-  mergeCartSchema,
+  guestCartSchema,
   updateCartItemSchema,
 } from './cart.schema.js';
 import {
@@ -12,6 +12,7 @@ import {
   clearCart,
   getCartLines,
   mergeGuestCart,
+  previewGuestCart,
   removeCartItem,
   setCartItemQuantity,
   toCart,
@@ -20,6 +21,13 @@ import {
 /** Every change returns the complete, current cart. */
 export function createCartRouter(authenticate: RequestHandler): Router {
   const router = Router();
+
+  // Before the login check, because guests have a cart too.
+  router.post('/preview', async (req, res) => {
+    const { items } = guestCartSchema.parse(req.body);
+    const { lines, missingProductIds } = await previewGuestCart(items);
+    sendData(res, { cart: toCart(lines), missingProductIds });
+  });
 
   router.use(authenticate, requireRole('customer'));
 
@@ -49,7 +57,7 @@ export function createCartRouter(authenticate: RequestHandler): Router {
   });
 
   router.post('/merge', async (req, res) => {
-    const { items } = mergeCartSchema.parse(req.body);
+    const { items } = guestCartSchema.parse(req.body);
     const { lines, skippedProductIds } = await mergeGuestCart(getCurrentUser(req)._id, items);
     sendData(res, { cart: toCart(lines), skippedProductIds });
   });

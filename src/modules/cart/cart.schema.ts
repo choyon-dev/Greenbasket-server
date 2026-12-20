@@ -12,7 +12,8 @@ export const cartItemSchema = z.strictObject({
 
 export const updateCartItemSchema = z.strictObject({ quantity: quantitySchema });
 
-export const mergeCartSchema = z.strictObject({
+/** The cart that a guest keeps in the browser. */
+export const guestCartSchema = z.strictObject({
   items: z.array(cartItemSchema).max(MAX_CART_ITEMS),
 });
 

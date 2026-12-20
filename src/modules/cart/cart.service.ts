@@ -38,12 +38,15 @@ async function changeCart(
     change(current);
     return current.save({ session });
   });
-  return readLines(cart);
+  return readLines(cart.items);
 }
 
 /** Combines cart items with current product data. */
-async function readLines(cart: CartDocument, session?: ClientSession): Promise<CartLine[]> {
-  const productIds = cart.items.map(({ productId }) => productId);
+async function readLines(
+  items: readonly { productId: Types.ObjectId; quantity: number }[],
+  session?: ClientSession,
+): Promise<CartLine[]> {
+  const productIds = items.map(({ productId }) => productId);
   const options = { session };
   // Sequential, because one session cannot run operations in parallel.
   const products = await ProductModel.find({ _id: { $in: productIds } }, undefined, options);
@@ -57,7 +60,7 @@ async function readLines(cart: CartDocument, session?: ClientSession): Promise<C
   const visibleIds = new Set(visible.map((product) => product.id));
 
   const now = new Date();
-  return cart.items.flatMap(({ productId, quantity }) => {
+  return items.flatMap(({ productId, quantity }) => {
     const product = productsById.get(productId.toString());
     if (!product) return [];
 
@@ -75,7 +78,30 @@ export async function getCartLines(
   const cart = session
     ? await CartModel.findOne({ customerId }, undefined, { session })
     : await getCart(customerId);
-  return cart ? readLines(cart, session) : [];
+  return cart ? readLines(cart.items, session) : [];
+}
+
+/**
+ * Prices the cart that a guest keeps in the browser, and stores nothing. Products that visitors may
+ * not see are reported only by ID, so that nobody can read the name of a draft.
+ */
+export async function previewGuestCart(
+  guestItems: CartItemInput[],
+): Promise<{ lines: CartLine[]; missingProductIds: string[] }> {
+  const all = await readLines(
+    guestItems.map(({ productId, quantity }) => ({
+      productId: new mongoose.Types.ObjectId(productId),
+      quantity,
+    })),
+  );
+  const lines = all.filter(({ issue }) => issue !== 'unavailable');
+  const foundIds = new Set(lines.map(({ product }) => product.id));
+  return {
+    lines,
+    missingProductIds: guestItems
+      .map(({ productId }) => productId)
+      .filter((id) => !foundIds.has(id.toLowerCase())),
+  };
 }
 
 async function findVisibleProduct(productId: string): Promise<ProductDocument> {
@@ -200,6 +226,7 @@ export function toCart(lines: CartLine[]) {
       name: product.name,
       slug: product.slug,
       imageUrl: product.images[0]?.url ?? null,
+      cutoutUrl: product.cutoutUrl,
       unit: product.unit,
       regularPrice: product.regularPrice,
       unitPrice,
