@@ -6,12 +6,12 @@ import type { HomeContent } from './home-content.model.js';
  */
 export const HOME_CONTENT_DEFAULTS: Pick<
   HomeContent,
-  'heroSlides' | 'sections' | 'benefits' | 'orderSteps'
+  'heroSlides' | 'sections' | 'benefits' | 'orderSteps' | 'assistantQuestions'
 > = {
   heroSlides: [
     {
-      heading: 'Your weekly groceries, in one basket.',
-      text: 'Rice, vegetables, fish and everyday essentials, delivered to your door.',
+      heading: 'Pick your groceries. Watch the bag fill up.',
+      text: 'Tap anything you like. We bring it to your door, and you can pay in cash.',
       imageUrl: null,
       imageAlt: '',
       buttonLabel: 'Shop now',
@@ -24,11 +24,17 @@ export const HOME_CONTENT_DEFAULTS: Pick<
     { key: 'offers', heading: 'Special offers', isVisible: true },
     { key: 'order_steps', heading: 'How ordering works', isVisible: true },
     { key: 'benefits', heading: 'Why shop with us', isVisible: true },
+    { key: 'assistant', heading: 'Not sure what to buy? Ask.', isVisible: true },
   ],
   orderSteps: [
     { title: 'Fill your cart', text: 'Search the shop or browse the categories.' },
     { title: 'Tell us where', text: 'Enter your delivery address and choose how you pay.' },
     { title: 'Follow your order', text: 'Your account shows every step until it is delivered.' },
+  ],
+  assistantQuestions: [
+    'What can I cook for a family of four?',
+    'Which breakfast foods do you have?',
+    'Help me plan groceries for a week.',
   ],
   benefits: [
     { title: 'Clear prices', text: 'You see discounts and the delivery charge before you order.' },

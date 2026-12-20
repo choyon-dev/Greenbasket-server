@@ -47,6 +47,7 @@ export function createSettingsRouter({
 
 const LOGGED_FIELDS = {
   storeName: { label: 'Store name', format: asText },
+  shortDescription: { label: 'Short description', format: asText },
   logoUrl: { label: 'Logo' },
   contact: { label: 'Contact' },
   businessHours: { label: 'Opening hours', format: asText },

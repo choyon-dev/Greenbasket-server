@@ -6,6 +6,9 @@ import {
 } from '../../shared/validation/common-schemas.js';
 import { HOME_SECTION_KEYS } from './home-content.model.js';
 
+/** There are this many places around the bag. */
+export const MAX_BAG_PRODUCTS = 8;
+
 const headingSchema = z.string().trim().min(2).max(80);
 
 const textItemsSchema = z
@@ -14,6 +17,12 @@ const textItemsSchema = z
   .max(6);
 
 const hasNoRepetition = (values: string[]) => new Set(values).size === values.length;
+
+const productIdsSchema = (max: number) =>
+  z
+    .array(objectIdSchema)
+    .max(max)
+    .refine(hasNoRepetition, { message: 'Choose every product only once.' });
 
 export const updateHomeContentSchema = z
   .strictObject({
@@ -43,12 +52,15 @@ export const updateHomeContentSchema = z
       .refine((sections) => hasNoRepetition(sections.map(({ key }) => key)), {
         message: 'Send every section once.',
       }),
-    featuredProductIds: z
-      .array(objectIdSchema)
-      .max(12)
-      .refine(hasNoRepetition, { message: 'Choose every product only once.' }),
+    bagProductIds: productIdsSchema(MAX_BAG_PRODUCTS),
+    featuredProductIds: productIdsSchema(12),
     benefits: textItemsSchema,
     orderSteps: textItemsSchema,
+    assistantQuestions: z
+      .array(z.string().trim().min(2).max(120))
+      .min(2)
+      .max(6)
+      .refine(hasNoRepetition, { message: 'Write every question only once.' }),
   })
   .partial()
   .refine((input) => Object.keys(input).length > 0, 'Send at least one field to update.');

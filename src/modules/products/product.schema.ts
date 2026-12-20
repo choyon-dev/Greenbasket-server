@@ -22,6 +22,7 @@ const fields = {
     .array(z.strictObject({ url: imageUrlSchema, alt: z.string().trim().max(150) }))
     .max(6)
     .optional(),
+  cutoutUrl: imageUrlSchema.nullable().optional(),
   sku: z
     .string()
     .trim()

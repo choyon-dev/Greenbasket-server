@@ -29,6 +29,7 @@ export function toPublicProduct(product: ProductDocument) {
     description: product.description,
     categoryId: product.categoryId.toString(),
     images: product.images.map(({ url, alt }) => ({ url, alt })),
+    cutoutUrl: product.cutoutUrl,
     unit: product.unit,
     regularPrice,
     sellingPrice,

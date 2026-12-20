@@ -11,6 +11,7 @@ export const HOME_SECTION_KEYS = [
   'offers',
   'order_steps',
   'benefits',
+  'assistant',
 ] as const;
 export type HomeSectionKey = (typeof HOME_SECTION_KEYS)[number];
 
@@ -39,17 +40,23 @@ export interface TextItem {
 export interface HomeContent {
   _id: typeof HOME_CONTENT_ID;
   heroSlides: HeroSlide[];
+  /** Groceries around the bag at the top. Empty means that the featured products are used. */
+  bagProductIds: Types.ObjectId[];
   sections: HomeSection[];
   /** In the chosen order. Empty means that the newest products are shown. */
   featuredProductIds: Types.ObjectId[];
   benefits: TextItem[];
   orderSteps: TextItem[];
+  /** Examples that visitors can send to the shopping assistant with one tap. */
+  assistantQuestions: string[];
 }
 
 export type HomeContentDocument = HydratedDocument<HomeContent>;
 
 const text = { type: String, required: true };
 const textItems = { _id: false, title: text, text };
+
+const productIds = { type: [{ type: Schema.Types.ObjectId, ref: 'Product' }], default: [] };
 
 const homeContentSchema = new Schema<HomeContent>(
   {
@@ -68,6 +75,7 @@ const homeContentSchema = new Schema<HomeContent>(
       ],
       default: HOME_CONTENT_DEFAULTS.heroSlides,
     },
+    bagProductIds: productIds,
     sections: {
       type: [
         {
@@ -79,9 +87,10 @@ const homeContentSchema = new Schema<HomeContent>(
       ],
       default: HOME_CONTENT_DEFAULTS.sections,
     },
-    featuredProductIds: { type: [{ type: Schema.Types.ObjectId, ref: 'Product' }], default: [] },
+    featuredProductIds: productIds,
     benefits: { type: [textItems], default: HOME_CONTENT_DEFAULTS.benefits },
     orderSteps: { type: [textItems], default: HOME_CONTENT_DEFAULTS.orderSteps },
+    assistantQuestions: { type: [String], default: HOME_CONTENT_DEFAULTS.assistantQuestions },
   },
   { timestamps: true },
 );

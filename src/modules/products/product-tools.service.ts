@@ -88,6 +88,7 @@ export async function duplicateProduct(id: string): Promise<ProductDocument> {
     description: original.description,
     categoryId: original.categoryId,
     images: original.images,
+    cutoutUrl: original.cutoutUrl,
     unit: original.unit,
     regularPrice: original.regularPrice,
     sellingPrice: original.sellingPrice,

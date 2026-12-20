@@ -25,6 +25,7 @@ export function toPublicSettings(settings: SettingsDocument) {
   const { contact } = settings;
   return {
     storeName: settings.storeName,
+    shortDescription: settings.shortDescription,
     logoUrl: settings.logoUrl,
     contact: { email: contact.email, phone: contact.phone, address: contact.address },
     businessHours: settings.businessHours,

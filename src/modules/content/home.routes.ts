@@ -9,10 +9,12 @@ import { getAdminHomeContent, getHomePage, updateHomeContent } from './home-cont
 
 const LOGGED_FIELDS = {
   heroSlides: { label: 'Top of the page' },
+  bagProducts: { label: 'Groceries around the bag' },
   sections: { label: 'Sections' },
   featuredProducts: { label: 'Featured products' },
   benefits: { label: 'Reasons to shop' },
   orderSteps: { label: 'How ordering works' },
+  assistantQuestions: { label: 'Questions for the assistant' },
 };
 
 export function createHomeRouter(): Router {

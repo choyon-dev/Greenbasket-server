@@ -12,6 +12,8 @@ export interface Product {
   description: string;
   categoryId: Types.ObjectId;
   images: ProductImage[];
+  /** The product without a background, for the groceries around the bag. */
+  cutoutUrl: string | null;
   sku: string | null;
   unit: string;
   /** Prices are whole paisa. */
@@ -44,6 +46,7 @@ const productSchema = new Schema<Product>(
     description: { type: String, required: true, trim: true },
     categoryId: { type: Schema.Types.ObjectId, ref: 'Category', required: true },
     images: { type: [{ _id: false, url: String, alt: String }], default: [] },
+    cutoutUrl: { type: String, default: null },
     sku: { type: String, default: null },
     unit: { type: String, required: true, trim: true },
     regularPrice: { type: Number, required: true, min: 1 },

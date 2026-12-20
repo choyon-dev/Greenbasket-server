@@ -6,6 +6,8 @@ export const SETTINGS_ID = 'store';
 export interface StoreSettings {
   _id: typeof SETTINGS_ID;
   storeName: string;
+  /** One sentence about the store, for the footer and for search engines. */
+  shortDescription: string | null;
   logoUrl: string | null;
   contact: { email: string | null; phone: string | null; address: string | null };
   businessHours: string | null;
@@ -28,6 +30,7 @@ const settingsSchema = new Schema<StoreSettings>(
   {
     _id: { type: String, default: SETTINGS_ID },
     storeName: { type: String, default: 'GreenBasket' },
+    shortDescription: { type: String, default: null },
     logoUrl: { type: String, default: null },
     contact: {
       email: { type: String, default: null },

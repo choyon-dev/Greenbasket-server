@@ -7,6 +7,7 @@ const optionalText = (max: number) => z.string().trim().min(1).max(max).nullable
 export const updateSettingsSchema = z
   .strictObject({
     storeName: z.string().trim().min(2).max(80),
+    shortDescription: optionalText(200),
     logoUrl: imageUrlSchema.nullable(),
     contact: z.strictObject({
       email: z.email().max(254).nullable(),

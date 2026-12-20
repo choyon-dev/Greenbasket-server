@@ -7,6 +7,7 @@ const LOGGED_FIELDS = {
   description: { label: 'Description' },
   categoryId: { label: 'Category' },
   images: { label: 'Images' },
+  cutoutUrl: { label: 'Picture without background' },
   sku: { label: 'SKU', format: asText },
   unit: { label: 'Unit', format: asText },
   regularPrice: { label: 'Regular price', format: asTaka },
