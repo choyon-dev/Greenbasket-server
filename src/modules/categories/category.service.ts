@@ -2,6 +2,7 @@ import { getNextPosition, savePositions } from '../../shared/database/positions.
 import { conflict, notFound } from '../../shared/errors/app-error.js';
 import { generateSlug } from '../../shared/validation/common-schemas.js';
 import { ProductModel } from '../products/product.model.js';
+import { getCategoryColour } from './category-colour.js';
 import { CategoryModel, type CategoryDocument } from './category.model.js';
 import type { CreateCategoryInput, UpdateCategoryInput } from './category.schema.js';
 
@@ -65,6 +66,7 @@ export function toPublicCategory(category: CategoryDocument) {
     slug: category.slug,
     description: category.description,
     imageUrl: category.imageUrl,
+    colour: getCategoryColour(category),
   };
 }
 

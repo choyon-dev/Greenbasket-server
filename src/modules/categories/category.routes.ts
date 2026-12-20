@@ -22,6 +22,7 @@ const LOGGED_FIELDS = {
   slug: { label: 'Web address', format: asText },
   description: { label: 'Description' },
   imageUrl: { label: 'Image' },
+  colour: { label: 'Colour', format: asText },
   isActive: { label: 'Show in the shop', format: asYesNo },
 };
 

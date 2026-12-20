@@ -1,13 +1,9 @@
 import { z } from 'zod';
-import {
-  imageUrlSchema,
-  objectIdSchema,
-  shopPathSchema,
-} from '../../shared/validation/common-schemas.js';
+import { objectIdSchema } from '../../shared/validation/common-schemas.js';
 import { HOME_SECTION_KEYS } from './home-content.model.js';
 
-/** There are this many places around the bag. */
-export const MAX_BAG_PRODUCTS = 8;
+/** More would not fit on one row of a computer. */
+export const MAX_AISLES = 8;
 
 const headingSchema = z.string().trim().min(2).max(80);
 
@@ -18,27 +14,23 @@ const textItemsSchema = z
 
 const hasNoRepetition = (values: string[]) => new Set(values).size === values.length;
 
-const productIdsSchema = (max: number) =>
-  z
-    .array(objectIdSchema)
-    .max(max)
-    .refine(hasNoRepetition, { message: 'Choose every product only once.' });
-
 export const updateHomeContentSchema = z
   .strictObject({
-    heroSlides: z
+    /** Always the complete list, because its order is the order on the page. */
+    aisles: z
       .array(
         z.strictObject({
-          heading: headingSchema,
-          text: z.string().trim().max(300),
-          imageUrl: imageUrlSchema.nullable(),
-          imageAlt: z.string().trim().max(150),
-          buttonLabel: z.string().trim().min(2).max(40),
-          link: shopPathSchema,
+          categoryId: objectIdSchema,
+          productId: objectIdSchema.nullable(),
+          /** Short, because it fills the whole width of the screen. */
+          heading: z.string().trim().max(20),
+          text: z.string().trim().max(120),
         }),
       )
-      .min(1)
-      .max(3),
+      .max(MAX_AISLES)
+      .refine((aisles) => hasNoRepetition(aisles.map(({ categoryId }) => categoryId)), {
+        message: 'Choose every category only once.',
+      }),
     /** Always the complete list, because its order is the order on the page. */
     sections: z
       .array(
@@ -52,8 +44,10 @@ export const updateHomeContentSchema = z
       .refine((sections) => hasNoRepetition(sections.map(({ key }) => key)), {
         message: 'Send every section once.',
       }),
-    bagProductIds: productIdsSchema(MAX_BAG_PRODUCTS),
-    featuredProductIds: productIdsSchema(12),
+    featuredProductIds: z
+      .array(objectIdSchema)
+      .max(12)
+      .refine(hasNoRepetition, { message: 'Choose every product only once.' }),
     benefits: textItemsSchema,
     orderSteps: textItemsSchema,
     assistantQuestions: z

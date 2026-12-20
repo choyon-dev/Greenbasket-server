@@ -4,9 +4,8 @@ import { HOME_CONTENT_DEFAULTS } from './home-content-defaults.js';
 /** The store has one home page, so there is one document. */
 export const HOME_CONTENT_ID = 'home';
 
-/** Everything that can stand below the hero. */
+/** Everything that can stand below the aisles. */
 export const HOME_SECTION_KEYS = [
-  'categories',
   'featured',
   'offers',
   'order_steps',
@@ -15,14 +14,15 @@ export const HOME_SECTION_KEYS = [
 ] as const;
 export type HomeSectionKey = (typeof HOME_SECTION_KEYS)[number];
 
-export interface HeroSlide {
+/** One coloured category at the top of the page, with a large word and a large product. */
+export interface Aisle {
+  categoryId: Types.ObjectId;
+  /** Null means that the shop chooses one that is in stock. */
+  productId: Types.ObjectId | null;
+  /** The large word. Empty means the name of the category. */
   heading: string;
+  /** Empty means the description of the category. */
   text: string;
-  imageUrl: string | null;
-  imageAlt: string;
-  buttonLabel: string;
-  /** A path inside the shop. */
-  link: string;
 }
 
 /** The place in the list is the place on the page. */
@@ -39,9 +39,8 @@ export interface TextItem {
 
 export interface HomeContent {
   _id: typeof HOME_CONTENT_ID;
-  heroSlides: HeroSlide[];
-  /** Groceries around the bag at the top. Empty means that the featured products are used. */
-  bagProductIds: Types.ObjectId[];
+  /** In the chosen order. Empty means that every category is shown. */
+  aisles: Aisle[];
   sections: HomeSection[];
   /** In the chosen order. Empty means that the newest products are shown. */
   featuredProductIds: Types.ObjectId[];
@@ -56,26 +55,21 @@ export type HomeContentDocument = HydratedDocument<HomeContent>;
 const text = { type: String, required: true };
 const textItems = { _id: false, title: text, text };
 
-const productIds = { type: [{ type: Schema.Types.ObjectId, ref: 'Product' }], default: [] };
-
 const homeContentSchema = new Schema<HomeContent>(
   {
     _id: { type: String, default: HOME_CONTENT_ID },
-    heroSlides: {
+    aisles: {
       type: [
         {
           _id: false,
-          heading: text,
+          categoryId: { type: Schema.Types.ObjectId, ref: 'Category', required: true },
+          productId: { type: Schema.Types.ObjectId, ref: 'Product', default: null },
+          heading: { type: String, default: '' },
           text: { type: String, default: '' },
-          imageUrl: { type: String, default: null },
-          imageAlt: { type: String, default: '' },
-          buttonLabel: text,
-          link: text,
         },
       ],
-      default: HOME_CONTENT_DEFAULTS.heroSlides,
+      default: [],
     },
-    bagProductIds: productIds,
     sections: {
       type: [
         {
@@ -87,7 +81,10 @@ const homeContentSchema = new Schema<HomeContent>(
       ],
       default: HOME_CONTENT_DEFAULTS.sections,
     },
-    featuredProductIds: productIds,
+    featuredProductIds: {
+      type: [{ type: Schema.Types.ObjectId, ref: 'Product' }],
+      default: [],
+    },
     benefits: { type: [textItems], default: HOME_CONTENT_DEFAULTS.benefits },
     orderSteps: { type: [textItems], default: HOME_CONTENT_DEFAULTS.orderSteps },
     assistantQuestions: { type: [String], default: HOME_CONTENT_DEFAULTS.assistantQuestions },

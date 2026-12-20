@@ -6,22 +6,11 @@ import type { HomeContent } from './home-content.model.js';
  */
 export const HOME_CONTENT_DEFAULTS: Pick<
   HomeContent,
-  'heroSlides' | 'sections' | 'benefits' | 'orderSteps' | 'assistantQuestions'
+  'sections' | 'benefits' | 'orderSteps' | 'assistantQuestions'
 > = {
-  heroSlides: [
-    {
-      heading: 'Pick your groceries. Watch the bag fill up.',
-      text: 'Tap anything you like. We bring it to your door, and you can pay in cash.',
-      imageUrl: null,
-      imageAlt: '',
-      buttonLabel: 'Shop now',
-      link: '/shop',
-    },
-  ],
   sections: [
-    { key: 'categories', heading: 'Shop by category', isVisible: true },
-    { key: 'featured', heading: 'Featured products', isVisible: true },
     { key: 'offers', heading: 'Special offers', isVisible: true },
+    { key: 'featured', heading: 'Running low on these?', isVisible: true },
     { key: 'order_steps', heading: 'How ordering works', isVisible: true },
     { key: 'benefits', heading: 'Why shop with us', isVisible: true },
     { key: 'assistant', heading: 'Not sure what to buy? Ask.', isVisible: true },

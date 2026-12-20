@@ -1,5 +1,4 @@
 import { invalidField } from '../../shared/errors/app-error.js';
-import { listActiveCategories, toPublicCategory } from '../categories/category.service.js';
 import {
   findVisibleProducts,
   getDiscountedFilter,
@@ -7,14 +6,17 @@ import {
 } from '../products/catalogue.service.js';
 import { toPublicProduct } from '../products/product.mapper.js';
 import { ProductModel } from '../products/product.model.js';
+import { checkAisles, describeAisles, listAisles } from './aisles.service.js';
+import { describeChosenProducts } from './chosen-products.js';
 import {
   HOME_CONTENT_ID,
+  HOME_SECTION_KEYS,
   HomeContentModel,
   type HomeContentDocument,
   type HomeSectionKey,
 } from './home-content.model.js';
 import { HOME_CONTENT_DEFAULTS } from './home-content-defaults.js';
-import { MAX_BAG_PRODUCTS, type UpdateHomeContentInput } from './home-content.schema.js';
+import type { UpdateHomeContentInput } from './home-content.schema.js';
 
 const PRODUCTS_PER_SECTION = 8;
 
@@ -40,21 +42,11 @@ async function listFeaturedProducts(content: HomeContentDocument) {
   return chosen.length > 0 ? chosen : listNewestProducts({}, PRODUCTS_PER_SECTION);
 }
 
-/** Only products that can be bought now, because a tap puts them into the cart. */
-async function listBagProducts(content: HomeContentDocument) {
-  const chosen = await findVisibleProducts(content.bagProductIds.map(String));
-  const available = chosen.filter(({ stock }) => stock > 0);
-  if (available.length > 0) return available;
-  const featured = await listFeaturedProducts(content);
-  return featured.filter(({ stock }) => stock > 0).slice(0, MAX_BAG_PRODUCTS);
-}
-
 /** What each section shows. Products and categories are read now, so they are never out of date. */
 const SECTION_LOADERS: Record<
   HomeSectionKey,
   (content: HomeContentDocument) => Promise<unknown[]> | unknown[]
 > = {
-  categories: async () => (await listActiveCategories()).map(toPublicCategory),
   featured: async (content) => (await listFeaturedProducts(content)).map(toPublicProduct),
   offers: async () =>
     (await listNewestProducts(getDiscountedFilter(), PRODUCTS_PER_SECTION)).map(toPublicProduct),
@@ -63,43 +55,24 @@ const SECTION_LOADERS: Record<
   assistant: ({ assistantQuestions }) => [...assistantQuestions],
 };
 
-/** A page that was saved before a section existed gets this section at the end. */
+/**
+ * The sections that exist today. A page may have been saved before one of them existed, or with one
+ * that is gone. A missing section stands at the end.
+ */
 function getSections({ sections }: HomeContentDocument) {
+  const saved = sections.filter(({ key }) => HOME_SECTION_KEYS.includes(key));
   const missing = HOME_CONTENT_DEFAULTS.sections.filter(
-    ({ key }) => !sections.some((section) => section.key === key),
+    ({ key }) => !saved.some((section) => section.key === key),
   );
-  return [...sections, ...missing].map(({ key, heading, isVisible }) => ({
-    key,
-    heading,
-    isVisible,
-  }));
-}
-
-function getEditableFields(content: HomeContentDocument) {
-  const { heroSlides, benefits, orderSteps, assistantQuestions } = content;
-  return {
-    heroSlides: heroSlides.map(({ heading, text, imageUrl, imageAlt, buttonLabel, link }) => ({
-      heading,
-      text,
-      imageUrl,
-      imageAlt,
-      buttonLabel,
-      link,
-    })),
-    sections: getSections(content),
-    benefits: benefits.map(({ title, text }) => ({ title, text })),
-    orderSteps: orderSteps.map(({ title, text }) => ({ title, text })),
-    assistantQuestions: [...assistantQuestions],
-  };
+  return [...saved, ...missing].map(({ key, heading, isVisible }) => ({ key, heading, isVisible }));
 }
 
 /** The finished home page for visitors. A section without content is left out. */
 export async function getHomePage() {
   const content = await getHomeContent();
-  const { heroSlides, sections } = getEditableFields(content);
-  const [bagProducts, ...filled] = await Promise.all([
-    listBagProducts(content),
-    ...sections
+  const [aisles, ...sections] = await Promise.all([
+    listAisles(content),
+    ...getSections(content)
       .filter(({ isVisible }) => isVisible)
       .map(async ({ key, heading }) => ({
         key,
@@ -107,41 +80,23 @@ export async function getHomePage() {
         items: await SECTION_LOADERS[key](content),
       })),
   ]);
-  return {
-    heroSlides,
-    bagProducts: bagProducts.map(toPublicProduct),
-    sections: filled.filter(({ items }) => items.length > 0),
-  };
-}
-
-/** Chosen products for the editor, also those that visitors do not see now. */
-async function describeChosenProducts(ids: string[]) {
-  const [products, visibleProducts] = await Promise.all([
-    ProductModel.find({ _id: { $in: ids } }),
-    findVisibleProducts(ids),
-  ]);
-  const productsById = new Map(products.map((product) => [product.id, product]));
-  const visibleIds = new Set(visibleProducts.map(({ id }) => id));
-
-  return ids.flatMap((id) => {
-    const product = productsById.get(id);
-    if (!product) return [];
-    return {
-      id,
-      name: product.name,
-      unit: product.unit,
-      imageUrl: product.images[0]?.url ?? null,
-      isVisible: visibleIds.has(id),
-    };
-  });
+  return { aisles, sections: sections.filter(({ items }) => items.length > 0) };
 }
 
 async function toAdminHomeContent(content: HomeContentDocument) {
-  const [bagProducts, featuredProducts] = await Promise.all([
-    describeChosenProducts(content.bagProductIds.map(String)),
+  const [aisles, featuredProducts] = await Promise.all([
+    describeAisles(content),
     describeChosenProducts(getFeaturedIds(content)),
   ]);
-  return { ...getEditableFields(content), bagProducts, featuredProducts };
+  const { benefits, orderSteps, assistantQuestions } = content;
+  return {
+    aisles,
+    sections: getSections(content),
+    featuredProducts,
+    benefits: benefits.map(({ title, text }) => ({ title, text })),
+    orderSteps: orderSteps.map(({ title, text }) => ({ title, text })),
+    assistantQuestions: [...assistantQuestions],
+  };
 }
 
 export async function getAdminHomeContent() {
@@ -149,12 +104,11 @@ export async function getAdminHomeContent() {
 }
 
 export async function updateHomeContent(input: UpdateHomeContentInput) {
-  for (const field of ['bagProductIds', 'featuredProductIds'] as const) {
-    const ids = input[field];
-    if (ids && (await ProductModel.countDocuments({ _id: { $in: ids } })) !== ids.length) {
-      throw invalidField(field, 'One of these products does not exist.');
-    }
+  const { aisles, featuredProductIds: ids } = input;
+  if (ids && (await ProductModel.countDocuments({ _id: { $in: ids } })) !== ids.length) {
+    throw invalidField('featuredProductIds', 'One of these products does not exist.');
   }
+  if (aisles) await checkAisles(aisles);
 
   const content = await getHomeContent();
   content.set(input);

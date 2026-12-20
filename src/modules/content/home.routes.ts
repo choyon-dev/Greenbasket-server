@@ -8,8 +8,7 @@ import { updateHomeContentSchema } from './home-content.schema.js';
 import { getAdminHomeContent, getHomePage, updateHomeContent } from './home-content.service.js';
 
 const LOGGED_FIELDS = {
-  heroSlides: { label: 'Top of the page' },
-  bagProducts: { label: 'Groceries around the bag' },
+  aisles: { label: 'Aisles' },
   sections: { label: 'Sections' },
   featuredProducts: { label: 'Featured products' },
   benefits: { label: 'Reasons to shop' },

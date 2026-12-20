@@ -14,13 +14,6 @@ export const imageUrlSchema = z
   .url({ protocol: /^https$/, error: 'Enter a valid https image URL.' })
   .max(500);
 
-/** A path inside the shop. Addresses of other websites, also without a protocol, are refused. */
-export const shopPathSchema = z
-  .string()
-  .trim()
-  .max(300)
-  .regex(/^\/(?![/\\])[^\s\\]*$/, 'Enter a path in this shop that starts with /, such as /shop.');
-
 /** Long enough for the longest product name together with its unit. */
 export const MAX_SLUG_LENGTH = 180;
 

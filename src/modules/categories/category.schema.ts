@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { imageUrlSchema, slugSchema } from '../../shared/validation/common-schemas.js';
+import { CATEGORY_COLOURS } from './category-colour.js';
 
 const fields = {
   name: z.string().trim().min(2).max(80),
@@ -7,6 +8,7 @@ const fields = {
   slug: slugSchema.optional(),
   description: z.string().trim().min(1).max(300).nullable().optional(),
   imageUrl: imageUrlSchema.nullable().optional(),
+  colour: z.enum(CATEGORY_COLOURS).optional(),
   isActive: z.boolean().optional(),
 };
 
