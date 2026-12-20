@@ -12,10 +12,10 @@ const PAISA_PER_TAKA = 100;
 export async function seedDemoCatalogue(): Promise<{ addedProducts: number }> {
   let addedProducts = 0;
 
-  for (const [categoryName, products] of Object.entries(DEMO_CATALOGUE)) {
+  for (const [name, { products, ...details }] of Object.entries(DEMO_CATALOGUE)) {
     const category =
-      (await CategoryModel.findOne({ slug: generateSlug(categoryName) })) ??
-      (await createCategory({ name: categoryName }));
+      (await CategoryModel.findOne({ slug: generateSlug(name) })) ??
+      (await createCategory({ name, ...details }));
 
     for (const { regularPrice, sellingPrice = regularPrice, ...product } of products) {
       const slug = generateSlug(`${product.name} ${product.unit}`);
