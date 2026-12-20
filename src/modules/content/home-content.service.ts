@@ -19,6 +19,8 @@ import { HOME_CONTENT_DEFAULTS } from './home-content-defaults.js';
 import type { UpdateHomeContentInput } from './home-content.schema.js';
 
 const PRODUCTS_PER_SECTION = 8;
+/** Every offer is a large row. The shop page has the others. */
+const OFFERS_ON_HOME_PAGE = 6;
 
 /** Returns the content and creates it with the defaults on first use. */
 async function getHomeContent(): Promise<HomeContentDocument> {
@@ -49,7 +51,7 @@ const SECTION_LOADERS: Record<
 > = {
   featured: async (content) => (await listFeaturedProducts(content)).map(toPublicProduct),
   offers: async () =>
-    (await listNewestProducts(getDiscountedFilter(), PRODUCTS_PER_SECTION)).map(toPublicProduct),
+    (await listNewestProducts(getDiscountedFilter(), OFFERS_ON_HOME_PAGE)).map(toPublicProduct),
   order_steps: ({ orderSteps }) => orderSteps.map(({ title, text }) => ({ title, text })),
   benefits: ({ benefits }) => benefits.map(({ title, text }) => ({ title, text })),
   assistant: ({ assistantQuestions }) => [...assistantQuestions],
