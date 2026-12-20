@@ -25,6 +25,13 @@ export interface Aisle {
   text: string;
 }
 
+/** How the aisles follow each other without a tap. */
+export interface AisleSlides {
+  isAutomatic: boolean;
+  /** How long one aisle stays. */
+  seconds: number;
+}
+
 /** The place in the list is the place on the page. */
 export interface HomeSection {
   key: HomeSectionKey;
@@ -41,6 +48,7 @@ export interface HomeContent {
   _id: typeof HOME_CONTENT_ID;
   /** In the chosen order. Empty means that every category is shown. */
   aisles: Aisle[];
+  aisleSlides: AisleSlides;
   sections: HomeSection[];
   /** In the chosen order. Empty means that the newest products are shown. */
   featuredProductIds: Types.ObjectId[];
@@ -69,6 +77,10 @@ const homeContentSchema = new Schema<HomeContent>(
         },
       ],
       default: [],
+    },
+    aisleSlides: {
+      isAutomatic: { type: Boolean, default: HOME_CONTENT_DEFAULTS.aisleSlides.isAutomatic },
+      seconds: { type: Number, default: HOME_CONTENT_DEFAULTS.aisleSlides.seconds },
     },
     sections: {
       type: [

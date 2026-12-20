@@ -6,8 +6,9 @@ import type { HomeContent } from './home-content.model.js';
  */
 export const HOME_CONTENT_DEFAULTS: Pick<
   HomeContent,
-  'sections' | 'benefits' | 'orderSteps' | 'assistantQuestions'
+  'aisleSlides' | 'sections' | 'benefits' | 'orderSteps' | 'assistantQuestions'
 > = {
+  aisleSlides: { isAutomatic: true, seconds: 6 },
   sections: [
     { key: 'offers', heading: 'Special offers', isVisible: true },
     { key: 'featured', heading: 'Running low on these?', isVisible: true },

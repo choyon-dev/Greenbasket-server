@@ -69,6 +69,11 @@ function getSections({ sections }: HomeContentDocument) {
   return [...saved, ...missing].map(({ key, heading, isVisible }) => ({ key, heading, isVisible }));
 }
 
+const getAisleSlides = ({ aisleSlides: { isAutomatic, seconds } }: HomeContentDocument) => ({
+  isAutomatic,
+  seconds,
+});
+
 /** The finished home page for visitors. A section without content is left out. */
 export async function getHomePage() {
   const content = await getHomeContent();
@@ -82,7 +87,11 @@ export async function getHomePage() {
         items: await SECTION_LOADERS[key](content),
       })),
   ]);
-  return { aisles, sections: sections.filter(({ items }) => items.length > 0) };
+  return {
+    aisles,
+    aisleSlides: getAisleSlides(content),
+    sections: sections.filter(({ items }) => items.length > 0),
+  };
 }
 
 async function toAdminHomeContent(content: HomeContentDocument) {
@@ -93,6 +102,7 @@ async function toAdminHomeContent(content: HomeContentDocument) {
   const { benefits, orderSteps, assistantQuestions } = content;
   return {
     aisles,
+    aisleSlides: getAisleSlides(content),
     sections: getSections(content),
     featuredProducts,
     benefits: benefits.map(({ title, text }) => ({ title, text })),

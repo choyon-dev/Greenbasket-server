@@ -9,6 +9,7 @@ import { getAdminHomeContent, getHomePage, updateHomeContent } from './home-cont
 
 const LOGGED_FIELDS = {
   aisles: { label: 'Aisles' },
+  aisleSlides: { label: 'Automatic sliding of the aisles' },
   sections: { label: 'Sections' },
   featuredProducts: { label: 'Featured products' },
   benefits: { label: 'Reasons to shop' },

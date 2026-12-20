@@ -31,6 +31,11 @@ export const updateHomeContentSchema = z
       .refine((aisles) => hasNoRepetition(aisles.map(({ categoryId }) => categoryId)), {
         message: 'Choose every category only once.',
       }),
+    aisleSlides: z.strictObject({
+      isAutomatic: z.boolean(),
+      /** Shorter would not leave enough time to read. */
+      seconds: z.int().min(3).max(15),
+    }),
     /** Always the complete list, because its order is the order on the page. */
     sections: z
       .array(
