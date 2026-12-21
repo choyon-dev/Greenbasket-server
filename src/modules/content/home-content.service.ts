@@ -8,7 +8,7 @@ import { toPublicProduct } from '../products/product.mapper.js';
 import { listHomeReviews } from '../reviews/review.service.js';
 import { ProductModel } from '../products/product.model.js';
 import { checkAisles, describeAisles, listAisles } from './aisles.service.js';
-import { describeChosenProducts } from './chosen-products.js';
+import { describeChosenProducts } from '../products/chosen-products.js';
 import {
   HOME_CONTENT_ID,
   HOME_SECTION_KEYS,

@@ -5,6 +5,8 @@ import { parseIdParam } from '../../shared/validation/common-schemas.js';
 import { noteActivity } from '../activity/activity.service.js';
 import { asText, asYesNo, describeChanges } from '../activity/describe-changes.js';
 import { getCurrentUser } from '../auth/authenticate.js';
+import { describeChosenProducts } from '../products/chosen-products.js';
+import type { CategoryDocument } from './category.model.js';
 import { getCategoryPage } from './category-page.service.js';
 import {
   arrangeCategoriesSchema,
@@ -39,10 +41,31 @@ const LOGGED_FIELDS = {
   seoDescription: { label: 'Search description' },
 };
 
+/** With the picks described, so the editor can show them, also those hidden now. */
+async function describeForAdmin(categories: CategoryDocument[], tree: CategoryTree) {
+  const picks = await describeChosenProducts(
+    categories.flatMap(({ pickIds }) => pickIds.map(String)),
+  );
+  return categories.map((category) => {
+    const ids = category.pickIds.map(String);
+    return {
+      ...toAdminCategory(category, tree),
+      picks: picks
+        .filter(({ id }) => ids.includes(id))
+        .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)),
+    };
+  });
+}
+
 const listForAdmin = async () => {
   const tree: CategoryTree = await loadCategoryTree();
-  return tree.categories.map((category) => toAdminCategory(category, tree));
+  return describeForAdmin(tree.categories, tree);
 };
+
+async function describeOneForAdmin(category: CategoryDocument) {
+  const [described] = await describeForAdmin([category], await loadCategoryTree());
+  return described;
+}
 
 export function createCategoriesRouter(): Router {
   const router = Router();
@@ -78,7 +101,7 @@ export function createAdminCategoriesRouter(logger: Logger): Router {
       { actorId: getCurrentUser(req)._id, action: 'category.created', target: category.name },
       logger,
     );
-    sendData(res, toAdminCategory(category, await loadCategoryTree()), 201);
+    sendData(res, await describeOneForAdmin(category), 201);
   });
 
   router.put('/order', async (req, res) => {
@@ -110,7 +133,7 @@ export function createAdminCategoriesRouter(logger: Logger): Router {
       },
       logger,
     );
-    sendData(res, toAdminCategory(after, treeAfter));
+    sendData(res, await describeOneForAdmin(after));
   });
 
   router.delete('/:id', async (req, res) => {

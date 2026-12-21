@@ -10,7 +10,7 @@ import { getBranchIds, resolveColour } from '../categories/category-tree.js';
 import { findVisibleProducts, listNewestProducts } from '../products/catalogue.service.js';
 import { toPublicProduct } from '../products/product.mapper.js';
 import { ProductModel } from '../products/product.model.js';
-import { describeChosenProducts } from './chosen-products.js';
+import { describeChosenProducts } from '../products/chosen-products.js';
 import type { Aisle, HomeContentDocument } from './home-content.model.js';
 import { MAX_AISLES, type UpdateHomeContentInput } from './home-content.schema.js';
 

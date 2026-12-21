@@ -1,5 +1,5 @@
-import { findVisibleProducts } from '../products/catalogue.service.js';
-import { ProductModel } from '../products/product.model.js';
+import { findVisibleProducts } from './catalogue.service.js';
+import { ProductModel } from './product.model.js';
 
 /** Chosen products for the editor, also those that visitors do not see now. */
 export async function describeChosenProducts(ids: string[]) {
