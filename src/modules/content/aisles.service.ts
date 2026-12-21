@@ -1,7 +1,12 @@
 import { invalidField } from '../../shared/errors/app-error.js';
-import { getCategoryColour } from '../categories/category-colour.js';
 import { CategoryModel, type CategoryDocument } from '../categories/category.model.js';
-import { listActiveCategories, toPublicCategory } from '../categories/category.service.js';
+import {
+  getVisibleCategories,
+  loadCategoryTree,
+  toPublicCategory,
+  type CategoryTree,
+} from '../categories/category.service.js';
+import { getBranchIds, resolveColour } from '../categories/category-tree.js';
 import { findVisibleProducts, listNewestProducts } from '../products/catalogue.service.js';
 import { toPublicProduct } from '../products/product.mapper.js';
 import { ProductModel } from '../products/product.model.js';
@@ -14,20 +19,25 @@ const PRODUCTS_PER_AISLE = 12;
 
 type AisleInput = NonNullable<UpdateHomeContentInput['aisles']>;
 
-async function findChosenProduct({ productId, categoryId }: Aisle) {
+async function findChosenProduct({ productId }: Aisle, branchIds: string[]) {
   if (!productId) return undefined;
   const [product] = await findVisibleProducts([productId.toString()]);
   // It may be sold out or stand in another category by now.
-  return product && product.stock > 0 && product.categoryId.equals(categoryId)
+  return product && product.stock > 0 && branchIds.includes(product.categoryId.toString())
     ? product
     : undefined;
 }
 
 /** Everything that an aisle shows, or nothing when its category has no product in stock. */
-async function fillAisle(category: CategoryDocument, aisle?: Aisle) {
+async function fillAisle(category: CategoryDocument, tree: CategoryTree, aisle?: Aisle) {
+  // An aisle shows the products of every category inside it too.
+  const branchIds = getBranchIds(category.id, tree.nodes);
   const [chosen, inStock] = await Promise.all([
-    aisle && findChosenProduct(aisle),
-    listNewestProducts({ categoryId: category._id, stock: { $gt: 0 } }, PRODUCTS_PER_AISLE + 1),
+    aisle && findChosenProduct(aisle, branchIds),
+    listNewestProducts(
+      { categoryId: { $in: branchIds }, stock: { $gt: 0 } },
+      PRODUCTS_PER_AISLE + 1,
+    ),
   ]);
   // A picture without background looks best in the large size.
   const star = chosen ?? inStock.find(({ cutoutUrl }) => cutoutUrl !== null) ?? inStock[0];
@@ -36,7 +46,7 @@ async function fillAisle(category: CategoryDocument, aisle?: Aisle) {
   // Words about a certain product must not stand above another one.
   const words = aisle && (chosen || !aisle.productId) ? aisle : undefined;
   return {
-    category: toPublicCategory(category),
+    category: toPublicCategory(category, tree),
     heading: words?.heading || category.name,
     text: words?.text || category.description || '',
     star: toPublicProduct(star),
@@ -49,37 +59,44 @@ async function fillAisle(category: CategoryDocument, aisle?: Aisle) {
 
 /** The aisles that the store arranged, or every category when none of them can be shown. */
 export async function listAisles({ aisles }: HomeContentDocument) {
-  const categories = await listActiveCategories();
+  const tree = await loadCategoryTree();
+  const categories = getVisibleCategories(tree);
   const categoriesById = new Map(categories.map((category) => [category.id, category]));
 
   const arranged = await Promise.all(
     aisles.flatMap((aisle) => {
       const category = categoriesById.get(aisle.categoryId.toString());
-      return category ? fillAisle(category, aisle) : [];
+      return category ? fillAisle(category, tree, aisle) : [];
     }),
   );
   if (arranged.flat().length > 0) return arranged.flat();
 
-  const automatic = await Promise.all(categories.map((category) => fillAisle(category)));
+  // Without an arrangement, the top of the tree makes the aisles.
+  const automatic = await Promise.all(
+    categories
+      .filter(({ parentId }) => parentId === null)
+      .map((category) => fillAisle(category, tree)),
+  );
   return automatic.flat().slice(0, MAX_AISLES);
 }
 
 /** The aisles for the editor, also those that visitors do not see now. */
 export async function describeAisles({ aisles }: HomeContentDocument) {
-  const [categories, products] = await Promise.all([
-    CategoryModel.find({ _id: { $in: aisles.map(({ categoryId }) => categoryId) } }),
+  const [tree, products] = await Promise.all([
+    loadCategoryTree(),
     describeChosenProducts(aisles.flatMap(({ productId }) => productId?.toString() ?? [])),
   ]);
 
   return aisles.flatMap(({ categoryId, productId, heading, text }) => {
-    const category = categories.find(({ _id }) => _id.equals(categoryId));
+    const category = tree.categories.find(({ _id }) => _id.equals(categoryId));
+    const node = category && tree.byId.get(category.id);
     // A deleted category leaves the list with the next saving.
-    if (!category) return [];
+    if (!category || !node) return [];
     return {
       category: {
         id: category.id,
         name: category.name,
-        colour: getCategoryColour(category),
+        colour: resolveColour(node, tree.byId),
         isActive: category.isActive,
       },
       product: products.find(({ id }) => id === productId?.toString()) ?? null,

@@ -2,7 +2,7 @@ import { isObjectIdOrHexString, type QueryFilter } from 'mongoose';
 import { notFound } from '../../shared/errors/app-error.js';
 import { getSkip, type Page } from '../../shared/http/pagination.js';
 import { createSearchFilter } from '../../shared/text/search.js';
-import { CategoryModel } from '../categories/category.model.js';
+import { findVisibleCategoryIds } from '../categories/category.service.js';
 import { createCurrentPriceExpression } from './current-price.js';
 import { ProductModel, type Product, type ProductDocument } from './product.model.js';
 import type { ProductQuery } from './product.schema.js';
@@ -23,15 +23,12 @@ const SORT_ORDERS: Record<ProductQuery['sort'], Record<string, 1 | -1>> = {
 export async function getVisibleProductFilter(
   categorySlug?: string,
 ): Promise<QueryFilter<Product>> {
-  const categories = await CategoryModel.find({
-    isActive: true,
-    ...(categorySlug !== undefined && { slug: categorySlug }),
-  }).select('_id');
   return {
     isPublished: true,
     isActive: true,
     archivedAt: null,
-    categoryId: { $in: categories.map(({ _id }) => _id) },
+    // A category includes everything inside it; a hidden category hides its whole branch.
+    categoryId: { $in: await findVisibleCategoryIds(categorySlug) },
   };
 }
 

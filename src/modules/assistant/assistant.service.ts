@@ -1,7 +1,7 @@
 import type { Logger } from '../../config/logger.js';
 import { AppError } from '../../shared/errors/app-error.js';
 import { formatTaka } from '../../shared/text/money.js';
-import { CategoryModel } from '../categories/category.model.js';
+import { listVisibleCategories } from '../categories/category.service.js';
 import { findVisibleProducts, getVisibleProductFilter } from '../products/catalogue.service.js';
 import { getCurrentPrice } from '../products/current-price.js';
 import { toPublicProduct } from '../products/product.mapper.js';
@@ -50,7 +50,7 @@ export async function answerQuestion(model: AssistantModel, logger: Logger, ques
     ProductModel.find(await getVisibleProductFilter())
       .sort({ createdAt: -1, _id: -1 })
       .limit(MAX_CATALOGUE_SIZE),
-    CategoryModel.find({ isActive: true }),
+    listVisibleCategories(),
     getStoreName(),
   ]);
   const categoryNames = new Map(categories.map(({ id, name }) => [id, name]));
