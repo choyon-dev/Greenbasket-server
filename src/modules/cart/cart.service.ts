@@ -1,6 +1,10 @@
 import mongoose, { type ClientSession, type Types } from 'mongoose';
 import { conflict, notFound } from '../../shared/errors/app-error.js';
-import { calculateItemTotals } from '../orders/order-totals.js';
+import {
+  calculateOrderTotals,
+  type DeliveryRule,
+  type PricedLine,
+} from '../orders/order-totals.js';
 import { getVisibleProductFilter } from '../products/catalogue.service.js';
 import { getCurrentPrice } from '../products/current-price.js';
 import { ProductModel, type ProductDocument } from '../products/product.model.js';
@@ -210,7 +214,23 @@ export async function mergeGuestCart(
   return { lines, skippedProductIds };
 }
 
-export function toCart(lines: CartLine[]) {
+/** An empty cart has nothing to deliver. */
+function getTotals(payable: PricedLine[], deliveryRule: DeliveryRule) {
+  if (payable.length === 0) {
+    return { itemsSubtotal: 0, productSavings: 0, deliveryCharge: 0, estimatedTotal: 0 };
+  }
+  const { itemsSubtotal, productSavings, deliveryCharge, grandTotal } = calculateOrderTotals(
+    payable,
+    deliveryRule,
+  );
+  return { itemsSubtotal, productSavings, deliveryCharge, estimatedTotal: grandTotal };
+}
+
+/**
+ * The cart as customers see it. Delivery and the total use the same calculation as checkout, but
+ * without a coupon, which is chosen there.
+ */
+export function toCart(lines: CartLine[], deliveryRule: DeliveryRule) {
   // An unavailable product cannot be bought, so it must not raise the total.
   const payable = lines
     .filter(({ issue }) => issue !== 'unavailable')
@@ -236,7 +256,7 @@ export function toCart(lines: CartLine[]) {
       issue,
     })),
     itemCount: lines.reduce((count, { quantity }) => count + quantity, 0),
-    ...calculateItemTotals(payable),
+    ...getTotals(payable, deliveryRule),
     canCheckout: lines.length > 0 && lines.every(({ issue }) => issue === null),
   };
 }
