@@ -27,6 +27,7 @@ export function toPublicSettings(settings: SettingsDocument) {
     storeName: settings.storeName,
     shortDescription: settings.shortDescription,
     logoUrl: settings.logoUrl,
+    brandColour: settings.brandColour,
     contact: { email: contact.email, phone: contact.phone, address: contact.address },
     businessHours: settings.businessHours,
     supportInfo: settings.supportInfo,

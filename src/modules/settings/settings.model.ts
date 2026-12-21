@@ -1,4 +1,5 @@
 import { model, Schema, type HydratedDocument } from 'mongoose';
+import { CATEGORY_COLOURS, type CategoryColour } from '../categories/category-colour.js';
 
 /** The single store has a single settings document. */
 export const SETTINGS_ID = 'store';
@@ -9,6 +10,8 @@ export interface StoreSettings {
   /** One sentence about the store, for the footer and for search engines. */
   shortDescription: string | null;
   logoUrl: string | null;
+  /** One of the colour sets of the aisles. The footer of the shop wears it. */
+  brandColour: CategoryColour;
   contact: { email: string | null; phone: string | null; address: string | null };
   businessHours: string | null;
   supportInfo: string | null;
@@ -32,6 +35,7 @@ const settingsSchema = new Schema<StoreSettings>(
     storeName: { type: String, default: 'GreenBasket' },
     shortDescription: { type: String, default: null },
     logoUrl: { type: String, default: null },
+    brandColour: { type: String, enum: CATEGORY_COLOURS, default: 'leaf' },
     contact: {
       email: { type: String, default: null },
       phone: { type: String, default: null },

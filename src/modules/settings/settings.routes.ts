@@ -49,6 +49,7 @@ const LOGGED_FIELDS = {
   storeName: { label: 'Store name', format: asText },
   shortDescription: { label: 'Short description', format: asText },
   logoUrl: { label: 'Logo' },
+  brandColour: { label: 'Brand colour', format: asText },
   contact: { label: 'Contact' },
   businessHours: { label: 'Opening hours', format: asText },
   supportInfo: { label: 'Help for customers' },

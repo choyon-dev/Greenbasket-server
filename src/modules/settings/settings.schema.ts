@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CATEGORY_COLOURS } from '../categories/category-colour.js';
 import { amountSchema, imageUrlSchema } from '../../shared/validation/common-schemas.js';
 
 const optionalText = (max: number) => z.string().trim().min(1).max(max).nullable();
@@ -9,6 +10,7 @@ export const updateSettingsSchema = z
     storeName: z.string().trim().min(2).max(80),
     shortDescription: optionalText(200),
     logoUrl: imageUrlSchema.nullable(),
+    brandColour: z.enum(CATEGORY_COLOURS),
     contact: z.strictObject({
       email: z.email().max(254).nullable(),
       phone: optionalText(30),
