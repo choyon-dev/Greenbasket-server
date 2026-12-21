@@ -112,12 +112,17 @@ export async function checkAisles(aisles: AisleInput): Promise<void> {
     throw invalidField('aisles', 'One of these categories does not exist.');
   }
   const withProduct = aisles.filter(({ productId }) => productId !== null);
+  const { nodes } = await loadCategoryTree();
   const matches = await Promise.all(
     withProduct.map(({ productId, categoryId }) =>
-      ProductModel.exists({ _id: productId, categoryId }),
+      // A product of a category inside the aisle belongs to the aisle too.
+      ProductModel.exists({ _id: productId, categoryId: { $in: getBranchIds(categoryId, nodes) } }),
     ),
   );
   if (matches.includes(null)) {
-    throw invalidField('aisles', 'The large product must be in the category of its aisle.');
+    throw invalidField(
+      'aisles',
+      'The large product must be in the category of its aisle, or in a category inside it.',
+    );
   }
 }
