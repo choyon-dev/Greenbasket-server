@@ -30,6 +30,14 @@ interface PlacedOrder {
   isNew: boolean;
 }
 
+/** Whether the provider takes this total. Without a provider nothing can be paid online. */
+export function canPayOnline(
+  grandTotal: number,
+  limits: PaymentGateway['limits'] | undefined,
+): boolean {
+  return limits !== undefined && grandTotal >= limits.min && grandTotal <= limits.max;
+}
+
 /**
  * Creates the order, takes the stock and empties the cart in one transaction. A conflict with
  * another customer makes the transaction run again with fresh data, so every step must stay inside.
@@ -66,11 +74,7 @@ export async function placeOrder(
       throw conflict('The total has changed. Please review your order again.', 'QUOTE_CHANGED');
     }
 
-    if (
-      isOnline &&
-      onlineLimits &&
-      (totals.grandTotal < onlineLimits.min || totals.grandTotal > onlineLimits.max)
-    ) {
+    if (isOnline && !canPayOnline(totals.grandTotal, onlineLimits)) {
       throw conflict(
         'This total cannot be paid online. Please choose cash on delivery.',
         'PAYMENT_NOT_POSSIBLE',

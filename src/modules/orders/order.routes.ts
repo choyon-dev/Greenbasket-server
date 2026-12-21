@@ -17,7 +17,7 @@ import {
   placeOrderSchema,
   quoteSchema,
 } from './order.schema.js';
-import { placeOrder } from './place-order.service.js';
+import { canPayOnline, placeOrder } from './place-order.service.js';
 
 interface OrdersRouterOptions {
   authenticate: RequestHandler;
@@ -44,12 +44,15 @@ export function createOrdersRouter({
 
   router.post('/quote', limitCouponGuesses, async (req, res) => {
     const { couponCode } = quoteSchema.parse(req.body ?? {});
-    const checkout = await prepareCheckout(
-      getCurrentUser(req)._id,
-      await getSettings(),
-      couponCode,
-    );
-    sendData(res, toQuote(checkout));
+    const [checkout, paymentGateway] = await Promise.all([
+      prepareCheckout(getCurrentUser(req)._id, await getSettings(), couponCode),
+      services.getPaymentGateway(),
+    ]);
+    sendData(res, {
+      ...toQuote(checkout),
+      // So checkout offers card payment only when the provider takes this total.
+      canPayOnline: canPayOnline(checkout.totals.grandTotal, paymentGateway?.limits),
+    });
   });
 
   router.post('/', createRateLimiter({ windowMinutes: 15, limit: 20 }), async (req, res) => {
