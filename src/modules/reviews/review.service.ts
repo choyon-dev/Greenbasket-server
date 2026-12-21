@@ -44,6 +44,60 @@ async function findNames(customerIds: Types.ObjectId[]): Promise<Map<string, str
   return new Map(customers.map(({ id, name }) => [id, name]));
 }
 
+const getFirstName = (names: Map<string, string>, customerId: Types.ObjectId) =>
+  names.get(customerId.toString())?.split(' ')[0] ?? null;
+
+/** Fewer would look like a selection, not like the voice of the customers. */
+const MIN_HOME_REVIEWS = 3;
+const MAX_HOME_REVIEWS = 6;
+
+/**
+ * The newest approved reviews with a text, about products that customers can see, whatever their
+ * rating. With all approved reviews of the store for the average. Empty while there are too few.
+ */
+export async function listHomeReviews() {
+  const recent = await ReviewModel.find({ status: 'approved', text: { $ne: '' } })
+    .sort({ updatedAt: -1, _id: -1 })
+    // Some may be about products that are hidden by now.
+    .limit(MAX_HOME_REVIEWS * 3);
+  const products = await findVisibleProducts([
+    ...new Set(recent.map(({ productId }) => productId.toString())),
+  ]);
+  const reviews = recent
+    .flatMap((review) => {
+      const product = products.find(({ _id }) => _id.equals(review.productId));
+      return product ? [{ review, product }] : [];
+    })
+    .slice(0, MAX_HOME_REVIEWS);
+  if (reviews.length < MIN_HOME_REVIEWS) return { items: [], summary: null };
+
+  const [names, [summary]] = await Promise.all([
+    findNames(reviews.map(({ review }) => review.customerId)),
+    ReviewModel.aggregate<{ average: number; count: number }>([
+      { $match: { status: 'approved' } },
+      { $group: { _id: null, average: { $avg: '$rating' }, count: { $sum: 1 } } },
+    ]),
+  ]);
+  return {
+    items: reviews.map(({ review, product }) => ({
+      id: review.id,
+      rating: review.rating,
+      text: review.text,
+      customerName: getFirstName(names, review.customerId),
+      date: review.updatedAt,
+      product: {
+        name: product.name,
+        slug: product.slug,
+        categoryId: product.categoryId.toString(),
+      },
+    })),
+    summary: summary && {
+      average: Math.round(summary.average * 10) / 10,
+      count: summary.count,
+    },
+  };
+}
+
 /** Approved reviews with the first name of the customer only. */
 export async function listPublicReviews(productId: Types.ObjectId, request: PageRequest) {
   const { items, totalItems } = await findReviews({ productId, status: 'approved' }, request);
@@ -54,7 +108,7 @@ export async function listPublicReviews(productId: Types.ObjectId, request: Page
       id: id,
       rating,
       text,
-      customerName: names.get(customerId.toString())?.split(' ')[0] ?? null,
+      customerName: getFirstName(names, customerId),
       date: updatedAt,
     })),
   };

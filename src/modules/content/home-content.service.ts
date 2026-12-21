@@ -5,6 +5,7 @@ import {
   listNewestProducts,
 } from '../products/catalogue.service.js';
 import { toPublicProduct } from '../products/product.mapper.js';
+import { listHomeReviews } from '../reviews/review.service.js';
 import { ProductModel } from '../products/product.model.js';
 import { checkAisles, describeAisles, listAisles } from './aisles.service.js';
 import { describeChosenProducts } from './chosen-products.js';
@@ -44,17 +45,29 @@ async function listFeaturedProducts(content: HomeContentDocument) {
   return chosen.length > 0 ? chosen : listNewestProducts({}, PRODUCTS_PER_SECTION);
 }
 
-/** What each section shows. Products and categories are read now, so they are never out of date. */
+/** The items of a section, and anything else that it shows. */
+type SectionContent = { items: unknown[] } & Record<string, unknown>;
+
+const onlyItems = async (items: Promise<unknown[]> | unknown[]): Promise<SectionContent> => ({
+  items: await items,
+});
+
+/** What each section shows. Products and reviews are read now, so they are never out of date. */
 const SECTION_LOADERS: Record<
   HomeSectionKey,
-  (content: HomeContentDocument) => Promise<unknown[]> | unknown[]
+  (content: HomeContentDocument) => Promise<SectionContent>
 > = {
-  featured: async (content) => (await listFeaturedProducts(content)).map(toPublicProduct),
+  featured: async (content) =>
+    onlyItems((await listFeaturedProducts(content)).map(toPublicProduct)),
   offers: async () =>
-    (await listNewestProducts(getDiscountedFilter(), OFFERS_ON_HOME_PAGE)).map(toPublicProduct),
-  order_steps: ({ orderSteps }) => orderSteps.map(({ title, text }) => ({ title, text })),
-  benefits: ({ benefits }) => benefits.map(({ title, text }) => ({ title, text })),
-  assistant: ({ assistantQuestions }) => [...assistantQuestions],
+    onlyItems(
+      (await listNewestProducts(getDiscountedFilter(), OFFERS_ON_HOME_PAGE)).map(toPublicProduct),
+    ),
+  order_steps: ({ orderSteps }) =>
+    onlyItems(orderSteps.map(({ title, text }) => ({ title, text }))),
+  benefits: ({ benefits }) => onlyItems(benefits.map(({ title, text }) => ({ title, text }))),
+  reviews: () => listHomeReviews(),
+  assistant: ({ assistantQuestions }) => onlyItems([...assistantQuestions]),
 };
 
 /**
@@ -84,7 +97,7 @@ export async function getHomePage() {
       .map(async ({ key, heading }) => ({
         key,
         heading,
-        items: await SECTION_LOADERS[key](content),
+        ...(await SECTION_LOADERS[key](content)),
       })),
   ]);
   return {

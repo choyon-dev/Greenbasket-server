@@ -10,6 +10,7 @@ export const HOME_SECTION_KEYS = [
   'offers',
   'order_steps',
   'benefits',
+  'reviews',
   'assistant',
 ] as const;
 export type HomeSectionKey = (typeof HOME_SECTION_KEYS)[number];

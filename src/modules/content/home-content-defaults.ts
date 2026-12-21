@@ -14,6 +14,7 @@ export const HOME_CONTENT_DEFAULTS: Pick<
     { key: 'featured', heading: 'Running low on these?', isVisible: true },
     { key: 'order_steps', heading: 'How ordering works', isVisible: true },
     { key: 'benefits', heading: 'Why shop with us', isVisible: true },
+    { key: 'reviews', heading: 'What customers say', isVisible: true },
     { key: 'assistant', heading: 'Not sure what to buy? Ask.', isVisible: true },
   ],
   orderSteps: [
