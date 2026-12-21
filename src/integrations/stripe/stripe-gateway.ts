@@ -70,7 +70,8 @@ export function createStripeGateway(
             },
           ],
           success_url: resultUrl,
-          cancel_url: resultUrl,
+          // Only changes the words of the page. Whether anything was paid, the server asks Stripe.
+          cancel_url: `${resultUrl}?outcome=cancelled`,
         },
         { idempotencyKey: transactionId },
       );
