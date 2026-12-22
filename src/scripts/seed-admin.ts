@@ -29,6 +29,8 @@ if (!input.success) {
 await connectDatabase(env.MONGODB_URI);
 const { identityProvider } = await createAuthentication({
   config: env,
+  // The script creates an account with a password. It never signs in with Google.
+  getGoogle: () => Promise.resolve(null),
   client: mongoose.connection.getClient(),
   logger,
   getEmailSender: () => Promise.resolve(null),

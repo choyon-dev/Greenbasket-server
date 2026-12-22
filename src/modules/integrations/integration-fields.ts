@@ -92,6 +92,27 @@ export const INTEGRATIONS: Record<IntegrationName, IntegrationDescription> = {
       },
     ],
   },
+  google: {
+    title: 'Google sign-in',
+    purpose: 'Lets customers sign in with their Google account. Without it, they use a password.',
+    helpUrl: 'https://console.cloud.google.com/apis/credentials',
+    fields: [
+      {
+        name: 'GOOGLE_CLIENT_ID',
+        label: 'Client ID',
+        hint: 'Of an OAuth client of the type "Web application". It ends with .apps.googleusercontent.com.',
+        kind: 'text',
+        isRequired: true,
+      },
+      {
+        name: 'GOOGLE_CLIENT_SECRET',
+        label: 'Client secret',
+        hint: 'Shown next to the client ID.',
+        kind: 'secret',
+        isRequired: true,
+      },
+    ],
+  },
   brevo: {
     title: 'Brevo',
     purpose: 'Emails for password resets and confirmations.',

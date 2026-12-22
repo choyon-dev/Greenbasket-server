@@ -39,6 +39,15 @@ export const INTEGRATION_SCHEMAS = {
     CLOUDINARY_API_KEY: z.string().min(1),
     CLOUDINARY_API_SECRET: z.string().min(1),
   }),
+  google: z.strictObject({
+    GOOGLE_CLIENT_ID: z
+      .string()
+      .regex(
+        /\.apps\.googleusercontent\.com$/,
+        'Use the client ID of a web client. It ends with .apps.googleusercontent.com.',
+      ),
+    GOOGLE_CLIENT_SECRET: z.string().min(1),
+  }),
   brevo: z.strictObject({
     BREVO_API_KEY: z.string().min(1),
     /** A sender address that is confirmed at Brevo. */
@@ -56,6 +65,7 @@ export type IntegrationConfig<Name extends IntegrationName> = z.output<
   (typeof INTEGRATION_SCHEMAS)[Name]
 >;
 
+export type GoogleConfig = IntegrationConfig<'google'>;
 export type StripeConfig = IntegrationConfig<'stripe'>;
 export type OpenRouterConfig = IntegrationConfig<'openrouter'>;
 export type CloudinaryConfig = IntegrationConfig<'cloudinary'>;

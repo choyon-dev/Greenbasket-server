@@ -41,6 +41,7 @@ const integrations = new IntegrationService({
 
 const { identityProvider, handler: authHandler } = await createAuthentication({
   config: env,
+  getGoogle: () => store.getConfig('google'),
   client: mongoose.connection.getClient(),
   logger,
   getEmailSender: () => services.getEmailSender(),

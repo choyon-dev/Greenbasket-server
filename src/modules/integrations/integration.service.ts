@@ -69,8 +69,15 @@ export class IntegrationService {
       canSave: store.canSave,
       /** The payment notifications arrive through the address of the shop. */
       webhookUrl: `${clientUrl}/api/payments/webhook`,
+      /** Google sends people back to this address after they sign in. */
+      googleRedirectUrl: `${clientUrl}/api/auth/callback/google`,
       integrations,
     };
+  }
+
+  /** Whether the service has complete, readable keys. */
+  async isConnected(name: IntegrationName): Promise<boolean> {
+    return (await this.options.store.getConfig(name)) !== null;
   }
 
   async save(name: IntegrationName, request: SaveRequest, actorId: Types.ObjectId) {

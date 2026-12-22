@@ -8,11 +8,6 @@ import {
 
 const ENCRYPTION_KEY_BYTES = 32;
 
-const googleSchema = z.object({
-  GOOGLE_CLIENT_ID: z.string(),
-  GOOGLE_CLIENT_SECRET: z.string(),
-});
-
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(5000),
@@ -30,11 +25,7 @@ const envSchema = z.object({
     .optional(),
 });
 
-export type GoogleConfig = z.infer<typeof googleSchema>;
-
 export type Env = z.infer<typeof envSchema> & {
-  /** Undefined when Google sign-in is not configured. */
-  google?: GoogleConfig;
   /** Services that are set in the environment. The dashboard can replace them. */
   integrations: Partial<Record<IntegrationName, RawValues>>;
 };
@@ -54,7 +45,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const values = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ''));
 
   const env = envSchema.safeParse(values);
-  const google = googleSchema.optional().safeParse(pickGroup(googleSchema, values));
   // A service must be complete or absent.
   const integrations = Object.fromEntries(
     INTEGRATION_NAMES.map((name) => [name, pickGroup(INTEGRATION_SCHEMAS[name], values)]),
@@ -63,11 +53,11 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     INTEGRATION_SCHEMAS[name].optional().safeParse(integrations[name]),
   );
 
-  const problems = [env, google, ...integrationResults]
+  const problems = [env, ...integrationResults]
     .flatMap((result) => result.error?.issues ?? [])
     .map((issue) => `  ${issue.path.join('.')}: ${issue.message}`);
   if (!env.success || problems.length > 0) {
     throw new Error(`Invalid environment variables:\n${problems.join('\n')}`);
   }
-  return { ...env.data, google: google.data, integrations };
+  return { ...env.data, integrations };
 }

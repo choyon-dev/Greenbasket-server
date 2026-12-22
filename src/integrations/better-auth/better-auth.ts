@@ -6,6 +6,7 @@ import { fromNodeHeaders, toNodeHandler } from 'better-auth/node';
 import type { RequestHandler } from 'express';
 import { ObjectId, type MongoClient } from 'mongodb';
 import type { Env } from '../../config/env.js';
+import type { GoogleConfig } from '../../config/integration-schemas.js';
 import type { Logger } from '../../config/logger.js';
 import { passwordSchema } from '../../modules/auth/auth.schema.js';
 import type { Identity, IdentityProvider } from '../../modules/auth/identity-provider.js';
@@ -15,8 +16,16 @@ import { AUTH_COLLECTIONS, createAuthIndexes } from './auth-collections.js';
 
 const DAY_SECONDS = 24 * 60 * 60;
 
+/** Google keys with a version that changes whenever they change. */
+export interface VersionedGoogleConfig {
+  config: GoogleConfig;
+  version: string;
+}
+
 interface BetterAuthOptions {
-  config: Pick<Env, 'BETTER_AUTH_SECRET' | 'CLIENT_URL' | 'google'>;
+  config: Pick<Env, 'BETTER_AUTH_SECRET' | 'CLIENT_URL'>;
+  /** Read again for each request, because the administrator can change the keys. */
+  getGoogle: () => Promise<VersionedGoogleConfig | null>;
   client: MongoClient;
   logger: Logger;
   /** Null when no email can be sent. Password reset and email changes are then unavailable. */
@@ -57,7 +66,10 @@ function assertValidInput(path: string, body: Record<string, unknown>): void {
   }
 }
 
-function createAuth({ config, client, logger, getEmailSender, getStoreName }: BetterAuthOptions) {
+function createAuth(
+  { config, client, logger, getEmailSender, getStoreName }: BetterAuthOptions,
+  google: GoogleConfig | undefined,
+) {
   /**
    * Does not wait for the email service. Otherwise the response time would reveal whether an
    * account exists, and a failure would break the request.
@@ -119,11 +131,11 @@ function createAuth({ config, client, logger, getEmailSender, getStoreName }: Be
           text: `Open this link to confirm your email address.\n\n${url}\n\nIf you did not ask for this, you can ignore this email.`,
         })),
     },
-    ...(config.google && {
+    ...(google && {
       socialProviders: {
         google: {
-          clientId: config.google.GOOGLE_CLIENT_ID,
-          clientSecret: config.google.GOOGLE_CLIENT_SECRET,
+          clientId: google.GOOGLE_CLIENT_ID,
+          clientSecret: google.GOOGLE_CLIENT_SECRET,
           prompt: 'select_account',
         },
       },
@@ -169,6 +181,9 @@ function isEmailTaken(error: unknown): boolean {
   return error instanceof APIError && !!error.body?.code?.startsWith('USER_ALREADY_EXISTS');
 }
 
+type Auth = ReturnType<typeof createAuth>;
+type NodeHandler = ReturnType<typeof toNodeHandler>;
+
 export interface Authentication {
   identityProvider: IdentityProvider;
   /** Answers every request below /api/auth. */
@@ -178,13 +193,34 @@ export interface Authentication {
 export async function createAuthentication(options: BetterAuthOptions): Promise<Authentication> {
   const db = options.client.db();
   await createAuthIndexes(db);
-  const auth = createAuth(options);
+
+  /**
+   * Better Auth reads its sign-in providers once, so a change of the Google keys builds a new
+   * instance. Sessions and accounts live in the database and stay valid.
+   */
+  let current: { version: string; auth: Auth; handle: NodeHandler } | undefined;
+  const getCurrent = async () => {
+    const google = await options.getGoogle();
+    const version = google?.version ?? 'off';
+    if (current?.version !== version) {
+      const auth = createAuth(options, google?.config);
+      current = { version, auth, handle: toNodeHandler(auth) };
+    }
+    return current;
+  };
+  const getAuth = async () => (await getCurrent()).auth;
 
   return {
-    handler: toNodeHandler(auth),
+    handler: (req, res, next) => {
+      getCurrent()
+        .then(({ handle }) => handle(req, res))
+        .catch(next);
+    },
     identityProvider: {
       async identify(headers) {
-        const session = await auth.api.getSession({
+        const session = await (
+          await getAuth()
+        ).api.getSession({
           headers: fromNodeHeaders(headers),
           // Only the browser's own session request may extend the cookie.
           query: { disableRefresh: true },
@@ -194,7 +230,9 @@ export async function createAuthentication(options: BetterAuthOptions): Promise<
 
       async verifyPassword(headers, password) {
         try {
-          const { status } = await auth.api.verifyPassword({
+          const { status } = await (
+            await getAuth()
+          ).api.verifyPassword({
             headers: fromNodeHeaders(headers),
             body: { password },
           });
@@ -207,7 +245,7 @@ export async function createAuthentication(options: BetterAuthOptions): Promise<
 
       async createIdentity(input) {
         try {
-          const { user } = await auth.api.signUpEmail({ body: input });
+          const { user } = await (await getAuth()).api.signUpEmail({ body: input });
           return toIdentity(user);
         } catch (error) {
           if (isEmailTaken(error)) return null;
@@ -223,7 +261,7 @@ export async function createAuthentication(options: BetterAuthOptions): Promise<
       },
 
       async setPassword(identityId, password) {
-        const { internalAdapter, password: hasher } = await auth.$context;
+        const { internalAdapter, password: hasher } = await (await getAuth()).$context;
         const hashed = await hasher.hash(password);
         const accounts = await internalAdapter.findAccounts(identityId);
         if (accounts.some(({ providerId }) => providerId === 'credential')) {

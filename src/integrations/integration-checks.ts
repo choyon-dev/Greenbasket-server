@@ -94,6 +94,35 @@ export function createIntegrationChecks(fetchFn: typeof fetch = fetch): Integrat
       }
     },
 
+    /**
+     * Exchanges a code that cannot be valid. Google answers invalid_client when the ID or the
+     * secret is wrong, and invalid_grant when only the code is.
+     */
+    async google({ GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET }) {
+      const response = await fetchFn('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code: 'greenbasket-connection-check',
+          client_id: GOOGLE_CLIENT_ID,
+          client_secret: GOOGLE_CLIENT_SECRET,
+          redirect_uri: 'https://localhost/check',
+        }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (response.status >= 500) throw new Error(`HTTP ${response.status}`);
+      const { error } = z
+        .object({ error: z.string().optional() })
+        .catch({})
+        .parse(await response.json().catch(() => ({})));
+      if (error === 'invalid_client' || error === 'unauthorized_client') {
+        return 'Google does not accept this client ID and secret.';
+      }
+      if (error === 'invalid_grant' || error === 'redirect_uri_mismatch') return null;
+      throw new Error(`Unexpected answer from Google: ${error ?? response.status}`);
+    },
+
     async brevo({ BREVO_API_KEY, EMAIL_FROM }) {
       const { status, body } = await getJson(fetchFn, 'https://api.brevo.com/v3/senders', {
         'api-key': BREVO_API_KEY,

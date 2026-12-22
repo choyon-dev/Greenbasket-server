@@ -41,7 +41,7 @@ const CREDENTIAL_ROUTES = [
 ];
 
 export interface AppDependencies {
-  config: Pick<Env, 'CLIENT_URL' | 'TRUST_PROXY_HOPS' | 'google'>;
+  config: Pick<Env, 'CLIENT_URL' | 'TRUST_PROXY_HOPS'>;
   logger: Logger;
   identityProvider: IdentityProvider;
   /** Answers every request below /api/auth. */
@@ -95,7 +95,10 @@ export function createApp({
   app.use('/api/me', createProfileRouter(authenticate));
   app.use(
     '/api/settings',
-    createSettingsRouter({ services, isGoogleSignInEnabled: config.google !== undefined }),
+    createSettingsRouter({
+      services,
+      isGoogleSignInEnabled: () => integrations.isConnected('google'),
+    }),
   );
   app.use('/api/home', createHomeRouter());
   app.use('/api/pages', createPagesRouter());

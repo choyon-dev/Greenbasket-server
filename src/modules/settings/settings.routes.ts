@@ -16,7 +16,7 @@ import {
 
 interface SettingsRouterOptions {
   services: Services;
-  isGoogleSignInEnabled: boolean;
+  isGoogleSignInEnabled: () => Promise<boolean>;
 }
 
 export function createSettingsRouter({
@@ -26,16 +26,17 @@ export function createSettingsRouter({
   const router = Router();
 
   router.get('/', async (_req, res) => {
-    const [settings, gateway, assistant, hasPosts] = await Promise.all([
+    const [settings, gateway, assistant, hasPosts, hasGoogle] = await Promise.all([
       getSettings(),
       services.getPaymentGateway(),
       services.getAssistantModel(),
       hasPublicPosts(),
+      isGoogleSignInEnabled(),
     ]);
     sendData(res, {
       ...toPublicSettings(settings),
       // Optional features that the client must hide when they are not configured or empty.
-      isGoogleSignInEnabled,
+      isGoogleSignInEnabled: hasGoogle,
       isOnlinePaymentEnabled: gateway !== null,
       isAssistantEnabled: assistant !== null,
       hasBlog: hasPosts,
