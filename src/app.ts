@@ -107,7 +107,7 @@ export function createApp({
   app.use('/api/orders', createOrdersRouter({ authenticate, services, notifier }));
   app.use('/api/payments', createPaymentsRouter({ authenticate, services, notifier, logger }));
   app.use('/api/staff-invitations', createStaffInvitationsRouter(invitations));
-  app.use('/api/assistant', createAssistantRouter(services, logger));
+  app.use('/api/assistant', createAssistantRouter({ services, logger, authenticate }));
   app.use(
     '/api/admin',
     createAdminRouter({

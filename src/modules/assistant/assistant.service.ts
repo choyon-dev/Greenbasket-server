@@ -5,14 +5,12 @@ import { listVisibleCategories } from '../categories/category.service.js';
 import { findVisibleProducts, getVisibleProductFilter } from '../products/catalogue.service.js';
 import { getCurrentPrice } from '../products/current-price.js';
 import { toPublicProduct } from '../products/product.mapper.js';
-import { ProductModel } from '../products/product.model.js';
+import { ProductModel, type ProductDocument } from '../products/product.model.js';
 import { getStoreName } from '../settings/settings.service.js';
 import {
   AssistantQuotaError,
-  type AssistantAnswer,
   type AssistantModel,
   type AssistantProduct,
-  type AssistantRequest,
 } from './assistant-model.js';
 import { selectProducts, type SearchableProduct } from './product-finder.js';
 import { redactPersonalData } from './redact.js';
@@ -21,13 +19,13 @@ import { redactPersonalData } from './redact.js';
 const MAX_CATALOGUE_SIZE = 2000;
 const MAX_CARDS = 8;
 
-async function askModel(
-  model: AssistantModel,
+/** Turns failures of the model into answers that the customer understands. */
+export async function callModel<Answer>(
   logger: Logger,
-  request: AssistantRequest,
-): Promise<AssistantAnswer> {
+  call: () => Promise<Answer>,
+): Promise<Answer> {
   try {
-    return await model.answer(request);
+    return await call();
   } catch (error) {
     logger.error({ err: error }, 'Assistant request failed');
     if (error instanceof AssistantQuotaError) {
@@ -45,51 +43,70 @@ async function askModel(
   }
 }
 
-export async function answerQuestion(model: AssistantModel, logger: Logger, question: string) {
-  const [products, categories, storeName] = await Promise.all([
+/** The facts of a product that the model may repeat. */
+export function toAssistantProduct(
+  product: ProductDocument,
+  categoryName: string,
+  now: Date,
+): AssistantProduct {
+  return {
+    id: product.id,
+    name: product.name,
+    unit: product.unit,
+    category: categoryName,
+    price: formatTaka(getCurrentPrice(product, now)),
+    isInStock: product.stock > 0,
+  };
+}
+
+/** Every visible product, and the names of the categories, for the search in memory. */
+export async function loadCatalogue() {
+  const [products, categories] = await Promise.all([
     ProductModel.find(await getVisibleProductFilter())
       .sort({ createdAt: -1, _id: -1 })
       .limit(MAX_CATALOGUE_SIZE),
     listVisibleCategories(),
-    getStoreName(),
   ]);
   const categoryNames = new Map(categories.map(({ id, name }) => [id, name]));
-  const productsById = new Map(products.map((product) => [product.id, product]));
+  const getCategoryName = (product: ProductDocument) =>
+    categoryNames.get(product.categoryId.toString()) ?? '';
+  const searchable: SearchableProduct[] = products.map((product) => ({
+    id: product.id,
+    name: product.name,
+    description: product.description,
+    categoryId: product.categoryId.toString(),
+    categoryName: getCategoryName(product),
+    stock: product.stock,
+  }));
+  return {
+    products,
+    productsById: new Map(products.map((product) => [product.id, product])),
+    getCategoryName,
+    searchable,
+  };
+}
 
-  const { matches, others } = selectProducts(
-    question,
-    products.map((product) => ({
-      id: product.id,
-      name: product.name,
-      description: product.description,
-      categoryId: product.categoryId.toString(),
-      categoryName: categoryNames.get(product.categoryId.toString()) ?? '',
-      stock: product.stock,
-    })),
-  );
+export async function answerQuestion(model: AssistantModel, logger: Logger, question: string) {
+  const [{ productsById, getCategoryName, searchable }, storeName] = await Promise.all([
+    loadCatalogue(),
+    getStoreName(),
+  ]);
+  const { matches, others } = selectProducts(question, searchable);
 
   const now = new Date();
-  const describe = ({ id, name, categoryName, stock }: SearchableProduct): AssistantProduct[] => {
+  const describe = ({ id }: SearchableProduct): AssistantProduct[] => {
     const product = productsById.get(id);
-    if (!product) return [];
-    return [
-      {
-        id,
-        name,
-        unit: product.unit,
-        category: categoryName,
-        price: formatTaka(getCurrentPrice(product, now)),
-        isInStock: stock > 0,
-      },
-    ];
+    return product ? [toAssistantProduct(product, getCategoryName(product), now)] : [];
   };
 
-  const answer = await askModel(model, logger, {
-    storeName,
-    question: redactPersonalData(question),
-    matches: matches.flatMap(describe),
-    others: others.flatMap(describe),
-  });
+  const answer = await callModel(logger, () =>
+    model.answer({
+      storeName,
+      question: redactPersonalData(question),
+      matches: matches.flatMap(describe),
+      others: others.flatMap(describe),
+    }),
+  );
 
   // Only products that were offered to the model may become cards.
   const offeredIds = new Set([...matches, ...others].map(({ id }) => id));
@@ -98,5 +115,5 @@ export async function answerQuestion(model: AssistantModel, logger: Logger, ques
     .slice(0, MAX_CARDS);
   const cards = await findVisibleProducts(cardIds);
 
-  return { reply: answer.reply, products: cards.map(toPublicProduct) };
+  return { reply: answer.reply, products: cards.map(toPublicProduct), actions: [] };
 }
