@@ -36,6 +36,7 @@ const { identityProvider } = await createAuthentication({
 });
 const admin = await setUpAdmin(identityProvider, input.data, {
   promoteExisting: process.argv.includes('--promote-existing'),
+  resetPassword: process.argv.includes('--reset-password'),
 });
 logger.info({ userId: admin.id }, 'Administrator is ready');
 

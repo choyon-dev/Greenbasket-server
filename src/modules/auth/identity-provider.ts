@@ -23,6 +23,8 @@ export interface IdentityProvider {
   /** Returns null when the email is already registered. */
   createIdentity(input: NewIdentity): Promise<Identity | null>;
   findByEmail(email: string): Promise<Identity | null>;
+  /** Sets the password of an account, also one that signs in only with Google. */
+  setPassword(identityId: string, password: string): Promise<void>;
   /** Signs the person out on every device. */
   endSessions(identityId: string): Promise<void>;
 }

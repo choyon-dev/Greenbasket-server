@@ -222,6 +222,22 @@ export async function createAuthentication(options: BetterAuthOptions): Promise<
         return user && { id: user._id.toString(), email: user.email, name: user.name };
       },
 
+      async setPassword(identityId, password) {
+        const { internalAdapter, password: hasher } = await auth.$context;
+        const hashed = await hasher.hash(password);
+        const accounts = await internalAdapter.findAccounts(identityId);
+        if (accounts.some(({ providerId }) => providerId === 'credential')) {
+          await internalAdapter.updatePassword(identityId, hashed);
+        } else {
+          await internalAdapter.createAccount({
+            userId: identityId,
+            providerId: 'credential',
+            accountId: identityId,
+            password: hashed,
+          });
+        }
+      },
+
       async endSessions(identityId) {
         await db
           .collection(AUTH_COLLECTIONS.sessions)
