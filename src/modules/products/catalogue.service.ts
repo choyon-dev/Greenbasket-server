@@ -50,7 +50,7 @@ export async function listProducts(query: ProductQuery): Promise<Page<ProductDoc
   const filter: QueryFilter<Product> = {
     $and: [
       await getVisibleProductFilter(query.category),
-      createSearchFilter<Product>(query.search, ['name', 'description']),
+      createSearchFilter<Product>(query.search, ['name', 'shortDescription', 'description']),
       ...getPriceFilters(query, now),
       ...(query.inStock ? [{ stock: { $gt: 0 } }] : []),
       ...(query.discounted ? [getDiscountedFilter(now)] : []),

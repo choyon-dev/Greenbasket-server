@@ -26,6 +26,7 @@ export function toPublicProduct(product: ProductDocument) {
     id: product.id,
     name: product.name,
     slug: product.slug,
+    shortDescription: product.shortDescription,
     description: product.description,
     categoryId: product.categoryId.toString(),
     images: product.images.map(({ url, alt }) => ({ url, alt })),

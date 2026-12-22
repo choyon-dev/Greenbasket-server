@@ -85,6 +85,7 @@ export async function duplicateProduct(id: string): Promise<ProductDocument> {
   return ProductModel.create({
     name,
     slug: await findFreeSlug(generateSlug(`${name} ${original.unit}`)),
+    shortDescription: original.shortDescription,
     description: original.description,
     categoryId: original.categoryId,
     images: original.images,

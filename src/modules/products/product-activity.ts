@@ -4,6 +4,7 @@ import type { toAdminProduct } from './product.mapper.js';
 const LOGGED_FIELDS = {
   name: { label: 'Name', format: asText },
   slug: { label: 'Web address', format: asText },
+  shortDescription: { label: 'Short description', format: asText },
   description: { label: 'Description' },
   categoryId: { label: 'Category' },
   images: { label: 'Images' },

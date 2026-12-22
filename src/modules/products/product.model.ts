@@ -9,6 +9,8 @@ export interface ProductImage {
 export interface Product {
   name: string;
   slug: string;
+  /** One or two sentences for the top of the product page and for search engines. */
+  shortDescription: string | null;
   description: string;
   categoryId: Types.ObjectId;
   images: ProductImage[];
@@ -43,6 +45,7 @@ const productSchema = new Schema<Product>(
   {
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, unique: true },
+    shortDescription: { type: String, default: null, trim: true },
     description: { type: String, required: true, trim: true },
     categoryId: { type: Schema.Types.ObjectId, ref: 'Category', required: true },
     images: { type: [{ _id: false, url: String, alt: String }], default: [] },

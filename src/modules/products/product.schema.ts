@@ -13,9 +13,19 @@ const priceSchema = amountSchema.min(1, 'The price must be greater than zero.');
 const quantitySchema = z.int().min(0).max(100_000);
 
 export const MAX_NAME_LENGTH = 120;
+/** Search engines show about this much. */
+export const MAX_SHORT_DESCRIPTION_LENGTH = 160;
 
 const fields = {
   name: z.string().trim().min(2).max(MAX_NAME_LENGTH),
+  /** An empty text clears it. */
+  shortDescription: z
+    .string()
+    .trim()
+    .max(MAX_SHORT_DESCRIPTION_LENGTH)
+    .nullable()
+    .transform((text) => (text === '' ? null : text))
+    .optional(),
   description: z.string().trim().min(1).max(5000),
   categoryId: objectIdSchema,
   images: z
