@@ -93,8 +93,8 @@ export const INTEGRATIONS: Record<IntegrationName, IntegrationDescription> = {
     ],
   },
   google: {
-    title: 'Google sign-in',
-    purpose: 'Lets customers sign in with their Google account. Without it, they use a password.',
+    title: 'Google',
+    purpose: 'Sign-in with a Google account. Without it, customers use a password.',
     helpUrl: 'https://console.cloud.google.com/apis/credentials',
     fields: [
       {
