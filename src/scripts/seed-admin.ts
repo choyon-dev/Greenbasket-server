@@ -38,7 +38,7 @@ const admin = await setUpAdmin(identityProvider, input.data, {
   promoteExisting: process.argv.includes('--promote-existing'),
   resetPassword: process.argv.includes('--reset-password'),
 });
-logger.info({ userId: admin.id }, 'Administrator is ready');
+logger.info({ userId: admin.id, email: admin.email }, 'Administrator is ready');
 
 // Better Auth may still be checking its indexes in the background. Closing the connection under it
 // would print a misleading error, so the process ends instead.
