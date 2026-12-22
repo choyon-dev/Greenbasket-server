@@ -1,5 +1,9 @@
 import { Router, type RequestHandler } from 'express';
+import { AppError } from '../../shared/errors/app-error.js';
 import { sendData } from '../../shared/http/responses.js';
+import { createRateLimiter } from '../../shared/middleware/rate-limit.js';
+import { requireService, type Services } from '../integrations/services.js';
+import { readImage } from '../uploads/read-image.js';
 import { getCurrentUser, requireRole } from '../auth/authenticate.js';
 import { countOrders, findRecentOrders } from '../orders/order-statistics.service.js';
 import { toOrderSummary } from '../orders/order.mapper.js';
@@ -18,7 +22,7 @@ import { toProfile, updateProfile } from './user.service.js';
 
 const addressParamsSchema = z.object({ id: objectIdSchema });
 
-export function createProfileRouter(authenticate: RequestHandler): Router {
+export function createProfileRouter(authenticate: RequestHandler, services: Services): Router {
   const router = Router();
 
   router.use(authenticate);
@@ -31,6 +35,23 @@ export function createProfileRouter(authenticate: RequestHandler): Router {
     const input = updateProfileSchema.parse(req.body);
     const user = await updateProfile(getCurrentUser(req), input);
     sendData(res, toProfile(user));
+  });
+
+  /** A picture for the profile, for customers and staff alike. The image is checked like any upload. */
+  router.post('/photo', createRateLimiter({ windowMinutes: 60, limit: 10 }), async (req, res) => {
+    const imageStorage = requireService(
+      await services.getImageStorage(),
+      'Picture uploads are off. Use the address of an image instead.',
+    );
+    const content = await readImage(req, res);
+    let url: string;
+    try {
+      url = await imageStorage.upload(content);
+    } catch (error) {
+      req.log.error({ err: error }, 'Profile picture upload failed');
+      throw new AppError(502, 'UPLOAD_FAILED', 'The picture could not be saved. Please try again.');
+    }
+    sendData(res, toProfile(await updateProfile(getCurrentUser(req), { photoUrl: url })));
   });
 
   router.get('/addresses', requireRole('customer'), (req, res) => {

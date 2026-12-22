@@ -26,14 +26,16 @@ export function createSettingsRouter({
   const router = Router();
 
   router.get('/', async (_req, res) => {
-    const [settings, gateway, assistant, hasPosts, hasGoogle, emailSender] = await Promise.all([
-      getSettings(),
-      services.getPaymentGateway(),
-      services.getAssistantModel(),
-      hasPublicPosts(),
-      isGoogleSignInEnabled(),
-      services.getEmailSender(),
-    ]);
+    const [settings, gateway, assistant, hasPosts, hasGoogle, emailSender, imageStorage] =
+      await Promise.all([
+        getSettings(),
+        services.getPaymentGateway(),
+        services.getAssistantModel(),
+        hasPublicPosts(),
+        isGoogleSignInEnabled(),
+        services.getEmailSender(),
+        services.getImageStorage(),
+      ]);
     sendData(res, {
       ...toPublicSettings(settings),
       // Optional features that the client must hide when they are not configured or empty.
@@ -43,6 +45,7 @@ export function createSettingsRouter({
       hasBlog: hasPosts,
       // Sign-ups need a confirmation email, so the form shows only while emails can be sent.
       hasNewsletter: emailSender !== null,
+      canUploadImages: imageStorage !== null,
     });
   });
 

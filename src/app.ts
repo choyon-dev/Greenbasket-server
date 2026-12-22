@@ -95,7 +95,7 @@ export function createApp({
   app.use(express.json({ limit: '100kb' }));
 
   app.use(createOriginCheck(config.CLIENT_URL));
-  app.use('/api/me', createProfileRouter(authenticate));
+  app.use('/api/me', createProfileRouter(authenticate, services));
   app.use(
     '/api/settings',
     createSettingsRouter({
