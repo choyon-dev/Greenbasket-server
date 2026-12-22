@@ -22,6 +22,7 @@ import { createAdminStaffRouter } from './modules/staff/staff.routes.js';
 import type { StaffInvitationService } from './modules/staff/staff-invitation.service.js';
 import { checkAdminAccess } from './modules/staff/admin-access.js';
 import { createUploadsRouter } from './modules/uploads/uploads.routes.js';
+import { createAdminNewsletterRouter } from './modules/newsletter/newsletter.routes.js';
 
 interface AdminRouterOptions {
   authenticate: RequestHandler;
@@ -56,6 +57,7 @@ export function createAdminRouter({
     '/integrations',
     createAdminIntegrationsRouter(integrations, identityProvider, logger),
   );
+  router.use('/newsletter', createAdminNewsletterRouter(logger));
   router.use('/orders', createAdminOrdersRouter(notifier, logger));
   router.use('/pages', createAdminContentRouter('page', logger));
   router.use('/payments', createAdminPaymentsRouter(services, logger));

@@ -4,12 +4,7 @@ import { sendData } from '../../shared/http/responses.js';
 import { createRateLimiter } from '../../shared/middleware/rate-limit.js';
 import { objectIdSchema } from '../../shared/validation/common-schemas.js';
 import { getCurrentUser, requireRole } from '../auth/authenticate.js';
-import {
-  listWishlist,
-  listWishlistIds,
-  removeProduct,
-  saveProduct,
-} from './wishlist.service.js';
+import { listWishlist, listWishlistIds, removeProduct, saveProduct } from './wishlist.service.js';
 
 const paramsSchema = z.object({ productId: objectIdSchema });
 

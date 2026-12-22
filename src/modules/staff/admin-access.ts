@@ -68,6 +68,10 @@ export const ADMIN_ACCESS: readonly (readonly [Method, path: string, Permission]
   ['GET', '/customers/:id', 'customers.view'],
   ['PATCH', '/customers/:id/status', 'customers.edit'],
 
+  ['GET', '/newsletter', 'customers.view'],
+  ['GET', '/newsletter/export', 'customers.view'],
+  ['DELETE', '/newsletter/:id', 'customers.edit'],
+
   ['GET', '/settings', 'settings.edit'],
   ['PATCH', '/settings', 'settings.edit'],
 

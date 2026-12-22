@@ -26,12 +26,13 @@ export function createSettingsRouter({
   const router = Router();
 
   router.get('/', async (_req, res) => {
-    const [settings, gateway, assistant, hasPosts, hasGoogle] = await Promise.all([
+    const [settings, gateway, assistant, hasPosts, hasGoogle, emailSender] = await Promise.all([
       getSettings(),
       services.getPaymentGateway(),
       services.getAssistantModel(),
       hasPublicPosts(),
       isGoogleSignInEnabled(),
+      services.getEmailSender(),
     ]);
     sendData(res, {
       ...toPublicSettings(settings),
@@ -40,6 +41,8 @@ export function createSettingsRouter({
       isOnlinePaymentEnabled: gateway !== null,
       isAssistantEnabled: assistant !== null,
       hasBlog: hasPosts,
+      // Sign-ups need a confirmation email, so the form shows only while emails can be sent.
+      hasNewsletter: emailSender !== null,
     });
   });
 

@@ -21,6 +21,7 @@ import { createCatalogueRouter } from './modules/products/catalogue.routes.js';
 import { createReviewsRouter } from './modules/reviews/review.routes.js';
 import { createWishlistRouter } from './modules/wishlist/wishlist.routes.js';
 import { sendWebManifest } from './modules/settings/web-manifest.js';
+import { createNewsletterRouter } from './modules/newsletter/newsletter.routes.js';
 import { createSettingsRouter } from './modules/settings/settings.routes.js';
 import { StaffInvitationService } from './modules/staff/staff-invitation.service.js';
 import { createStaffInvitationsRouter } from './modules/staff/staff.routes.js';
@@ -110,6 +111,7 @@ export function createApp({
   app.use('/api/reviews', createReviewsRouter(authenticate));
   app.use('/api/wishlist', createWishlistRouter(authenticate));
   app.get('/api/manifest.webmanifest', sendWebManifest);
+  app.use('/api/newsletter', createNewsletterRouter(services, config.CLIENT_URL));
   app.use('/api/cart', createCartRouter(authenticate));
   app.use('/api/orders', createOrdersRouter({ authenticate, services, notifier }));
   app.use('/api/payments', createPaymentsRouter({ authenticate, services, notifier, logger }));

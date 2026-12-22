@@ -26,6 +26,8 @@ export const ACTIVITY_TITLES = {
   'customer.activated': 'Activated customer',
   'customer.deactivated': 'Deactivated customer',
   'orders.exported': 'Exported orders',
+  'newsletter.exported': 'Exported newsletter addresses',
+  'subscriber.removed': 'Removed from the newsletter',
   'payment.refunded': 'Refunded payment',
   'integration.saved': 'Changed keys',
   'integration.removed': 'Removed keys',
