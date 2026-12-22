@@ -1,4 +1,4 @@
-import { model, Schema, type HydratedDocument } from 'mongoose';
+import { model, Schema, type HydratedDocument, type Types } from 'mongoose';
 import { STAFF_TYPES, type StaffType } from '../staff/permissions.js';
 
 export const USER_ROLES = ['customer', 'admin'] as const;
@@ -13,6 +13,14 @@ export interface DeliveryAddress {
   city: string;
 }
 
+/** An extra delivery address of a customer, such as the office. */
+export interface SavedAddress extends DeliveryAddress {
+  _id: Types.ObjectId;
+  label: string;
+  name: string;
+  phone: string;
+}
+
 export interface User {
   authId: string;
   name: string;
@@ -24,6 +32,7 @@ export interface User {
   phone?: string | null;
   photoUrl?: string | null;
   address?: DeliveryAddress | null;
+  savedAddresses: SavedAddress[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -39,6 +48,15 @@ const addressSchema = new Schema<DeliveryAddress>(
   { _id: false },
 );
 
+const savedAddressSchema = new Schema<SavedAddress>({
+  label: { type: String, required: true },
+  name: { type: String, required: true },
+  phone: { type: String, required: true },
+  addressLine: { type: String, required: true },
+  area: { type: String, required: true },
+  city: { type: String, required: true },
+});
+
 const userSchema = new Schema<User>(
   {
     authId: { type: String, required: true, unique: true, immutable: true },
@@ -50,6 +68,7 @@ const userSchema = new Schema<User>(
     phone: String,
     photoUrl: String,
     address: addressSchema,
+    savedAddresses: { type: [savedAddressSchema], default: [] },
   },
   { timestamps: true },
 );
