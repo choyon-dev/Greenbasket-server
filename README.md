@@ -52,8 +52,6 @@ To try the whole shop without any account, clone the client next to this reposit
 | `npm run seed:catalogue` | Add the demo products. Refuses production unless asked             |
 | `npm run e2e:server`     | The temporary API that the client's browser tests and demo start   |
 
-[GitHub Actions](.github/workflows/ci.yml) runs `npm run check` on every push to `main` and on every pull request.
-
 ## Environment variables
 
 The names and their purpose are in [.env.example](.env.example). Never commit real values.
