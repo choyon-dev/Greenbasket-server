@@ -21,6 +21,14 @@ export interface StoreSettings {
   freeDeliveryThreshold: number | null;
   deliveryAreas: string[];
   deliveryNote: string | null;
+  /** Off leaves only online payment, when a payment service is connected. */
+  acceptsCashOnDelivery: boolean;
+  /** Off pauses new orders, such as on a holiday. Browsing stays open. */
+  isAcceptingOrders: boolean;
+  /** Shown to visitors while orders are paused. */
+  pausedMessage: string | null;
+  /** The smallest item subtotal that can be ordered, before coupons. Null means no minimum. */
+  minimumOrderAmount: number | null;
   defaultLowStockThreshold: number;
   /** Receives warnings about low stock. Null switches them off. */
   notificationEmail: string | null;
@@ -48,6 +56,10 @@ const settingsSchema = new Schema<StoreSettings>(
     freeDeliveryThreshold: { type: Number, default: null, min: 0 },
     deliveryAreas: { type: [String], default: [] },
     deliveryNote: { type: String, default: null },
+    acceptsCashOnDelivery: { type: Boolean, default: true },
+    isAcceptingOrders: { type: Boolean, default: true },
+    pausedMessage: { type: String, default: null },
+    minimumOrderAmount: { type: Number, default: null, min: 0 },
     defaultLowStockThreshold: { type: Number, default: 5, min: 0 },
     notificationEmail: { type: String, default: null },
     currency: { type: String, enum: ['BDT'], default: 'BDT' },

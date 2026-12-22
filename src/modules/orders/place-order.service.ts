@@ -10,6 +10,7 @@ import { getSettings } from '../settings/settings.service.js';
 import type { UserDocument } from '../users/user.model.js';
 import { prepareCheckout } from './checkout.service.js';
 import { createOrderNumber } from './order-number.js';
+import { assertCanOrder } from './ordering-rules.js';
 import { OrderModel, type OrderDocument } from './order.model.js';
 import type { PlaceOrderInput } from './order.schema.js';
 
@@ -70,6 +71,7 @@ export async function placeOrder(
       input.couponCode,
       session,
     );
+    assertCanOrder(settings, totals.itemsSubtotal, input.paymentMethod);
     if (totals.grandTotal !== input.expectedTotal) {
       throw conflict('The total has changed. Please review your order again.', 'QUOTE_CHANGED');
     }

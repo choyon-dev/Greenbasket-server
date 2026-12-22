@@ -36,6 +36,10 @@ export function toPublicSettings(settings: SettingsDocument) {
     freeDeliveryThreshold: settings.freeDeliveryThreshold,
     deliveryAreas: [...settings.deliveryAreas],
     deliveryNote: settings.deliveryNote,
+    acceptsCashOnDelivery: settings.acceptsCashOnDelivery,
+    isAcceptingOrders: settings.isAcceptingOrders,
+    pausedMessage: settings.pausedMessage,
+    minimumOrderAmount: settings.minimumOrderAmount,
     currency: settings.currency,
   };
 }

@@ -30,6 +30,10 @@ export const updateSettingsSchema = z
     freeDeliveryThreshold: amountSchema.min(1).nullable(),
     deliveryAreas: z.array(z.string().trim().min(1).max(80)).max(100),
     deliveryNote: optionalText(500),
+    acceptsCashOnDelivery: z.boolean(),
+    isAcceptingOrders: z.boolean(),
+    pausedMessage: optionalText(300),
+    minimumOrderAmount: amountSchema.min(1).nullable(),
     notificationEmail: z.email().max(254).nullable(),
     defaultLowStockThreshold: z.int().min(0).max(100_000),
   })
