@@ -39,6 +39,7 @@ export const ADMIN_ACCESS: readonly (readonly [Method, path: string, Permission]
   ['DELETE', '/products/:id', 'catalogue.edit'],
   ['GET', '/products/:id/stock-movements', 'catalogue.view'],
   ['POST', '/products/:id/stock', 'stock.edit'],
+  ['GET', '/uploads/status', 'catalogue.edit'],
   ['POST', '/uploads/images', 'catalogue.edit'],
 
   ['GET', '/home-content', 'content.edit'],

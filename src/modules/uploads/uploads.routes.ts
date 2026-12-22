@@ -7,10 +7,15 @@ import { readImage } from './read-image.js';
 export function createUploadsRouter(services: Services): Router {
   const router = Router();
 
+  /** Lets the dashboard offer uploads only while an image service is connected. */
+  router.get('/status', async (_req, res) => {
+    sendData(res, { isAvailable: (await services.getImageStorage()) !== null });
+  });
+
   router.post('/images', async (req, res) => {
     const imageStorage = requireService(
       await services.getImageStorage(),
-      'Image uploads are not configured. You can use an image address instead.',
+      'Image uploads are off. Connect Cloudinary under Integrations, or use an image address.',
     );
 
     const content = await readImage(req, res);
