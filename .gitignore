@@ -1,0 +1,24 @@
+# Dependencies and builds
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Tests
+coverage/
+
+# Secrets: only the example is shared
+.env
+.env.*
+!.env.example
+
+# Logs and caches
+*.log
+npm-debug.log*
+.npm-cache/
+
+# Editors and systems
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
