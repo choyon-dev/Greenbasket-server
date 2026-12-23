@@ -12,6 +12,17 @@ import { listOpenRouterModels } from './openrouter/openrouter-models.js';
 
 const TIMEOUT_MS = 10_000;
 
+/** Says which of the three Cloudinary values is wrong, from the reason Cloudinary gives. */
+export function explainCloudinaryRefusal(reason = ''): string {
+  if (/api_secret/i.test(reason)) return 'The API secret does not belong to this API key.';
+  if (/api_key/i.test(reason)) return 'Cloudinary does not know this API key.';
+  if (/cloud_name|cloud name/i.test(reason))
+    return 'The cloud name does not belong to this API key.';
+  return reason
+    ? `Cloudinary does not accept these keys: ${reason}`
+    : 'Cloudinary does not accept these keys.';
+}
+
 const brevoSendersSchema = z.object({
   senders: z.array(z.object({ email: z.string(), active: z.boolean() })).default([]),
 });
@@ -87,9 +98,11 @@ export function createIntegrationChecks(fetchFn: typeof fetch = fetch): Integrat
         return null;
       } catch (error) {
         // Cloudinary rejects with a plain object instead of an error.
-        const code = z.object({ error: z.object({ http_code: z.number() }) }).safeParse(error).data
-          ?.error.http_code;
-        if (code && code >= 400 && code < 500) return 'Cloudinary does not accept these keys.';
+        const refusal = z
+          .object({ error: z.object({ http_code: z.number(), message: z.string().optional() }) })
+          .safeParse(error).data?.error;
+        const code = refusal?.http_code;
+        if (code && code >= 400 && code < 500) return explainCloudinaryRefusal(refusal.message);
         throw new Error(`Cloudinary check failed with code ${code ?? 'unknown'}`, { cause: error });
       }
     },
