@@ -64,7 +64,7 @@ export function createAdminRouter({
   router.use('/posts', createAdminContentRouter('post', logger));
   router.use('/products', createAdminProductsRouter(logger), createAdminInventoryRouter());
   router.use('/reviews', createAdminReviewsRouter(logger));
-  router.use('/settings', createAdminSettingsRouter(logger));
+  router.use('/settings', createAdminSettingsRouter(services, logger));
   router.use('/staff', createAdminStaffRouter(invitations, identityProvider));
   router.use('/uploads', createUploadsRouter(services));
 

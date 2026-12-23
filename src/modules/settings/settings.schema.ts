@@ -31,6 +31,7 @@ export const updateSettingsSchema = z
     deliveryAreas: z.array(z.string().trim().min(1).max(80)).max(100),
     deliveryNote: optionalText(500),
     acceptsCashOnDelivery: z.boolean(),
+    acceptsCardPayment: z.boolean(),
     isAcceptingOrders: z.boolean(),
     pausedMessage: optionalText(300),
     minimumOrderAmount: amountSchema.min(1).nullable(),

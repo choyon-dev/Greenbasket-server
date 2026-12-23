@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { Logger } from '../../config/logger.js';
 import { sendData } from '../../shared/http/responses.js';
 import { noteActivity } from '../activity/activity.service.js';
-import { asTaka, asText, describeChanges } from '../activity/describe-changes.js';
+import { asTaka, asText, asYesNo, describeChanges } from '../activity/describe-changes.js';
 import { getCurrentUser } from '../auth/authenticate.js';
 import { hasPublicPosts } from '../content/content-page.service.js';
 import type { Services } from '../integrations/services.js';
@@ -40,7 +40,7 @@ export function createSettingsRouter({
       ...toPublicSettings(settings),
       // Optional features that the client must hide when they are not configured or empty.
       isGoogleSignInEnabled: hasGoogle,
-      isOnlinePaymentEnabled: gateway !== null,
+      isOnlinePaymentEnabled: gateway !== null && settings.acceptsCardPayment,
       isAssistantEnabled: assistant !== null,
       hasBlog: hasPosts,
       // Sign-ups need a confirmation email, so the form shows only while emails can be sent.
@@ -65,15 +65,20 @@ const LOGGED_FIELDS = {
   freeDeliveryThreshold: { label: 'Free delivery from', format: asTaka },
   deliveryAreas: { label: 'Delivery areas' },
   deliveryNote: { label: 'Note about delivery' },
+  isAcceptingOrders: { label: 'Take new orders', format: asYesNo },
+  acceptsCashOnDelivery: { label: 'Cash on delivery', format: asYesNo },
+  acceptsCardPayment: { label: 'Card payment', format: asYesNo },
+  minimumOrderAmount: { label: 'Smallest order', format: asTaka },
   notificationEmail: { label: 'Address for warnings', format: asText },
   defaultLowStockThreshold: { label: 'Low stock from', format: asText },
 };
 
-export function createAdminSettingsRouter(logger: Logger): Router {
+export function createAdminSettingsRouter(services: Services, logger: Logger): Router {
   const router = Router();
 
   router.get('/', async (_req, res) => {
-    sendData(res, toAdminSettings(await getSettings()));
+    const [settings, gateway] = await Promise.all([getSettings(), services.getPaymentGateway()]);
+    sendData(res, { ...toAdminSettings(settings), isCardPaymentConnected: gateway !== null });
   });
 
   router.patch('/', async (req, res) => {
@@ -89,7 +94,10 @@ export function createAdminSettingsRouter(logger: Logger): Router {
       },
       logger,
     );
-    sendData(res, settings);
+    sendData(res, {
+      ...settings,
+      isCardPaymentConnected: (await services.getPaymentGateway()) !== null,
+    });
   });
 
   return router;

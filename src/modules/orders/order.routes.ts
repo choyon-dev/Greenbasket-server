@@ -44,14 +44,17 @@ export function createOrdersRouter({
 
   router.post('/quote', limitCouponGuesses, async (req, res) => {
     const { couponCode } = quoteSchema.parse(req.body ?? {});
+    const settings = await getSettings();
     const [checkout, paymentGateway] = await Promise.all([
-      prepareCheckout(getCurrentUser(req)._id, await getSettings(), couponCode),
+      prepareCheckout(getCurrentUser(req)._id, settings, couponCode),
       services.getPaymentGateway(),
     ]);
     sendData(res, {
       ...toQuote(checkout),
       // So checkout offers card payment only when the provider takes this total.
-      canPayOnline: canPayOnline(checkout.totals.grandTotal, paymentGateway?.limits),
+      canPayOnline:
+        settings.acceptsCardPayment &&
+        canPayOnline(checkout.totals.grandTotal, paymentGateway?.limits),
     });
   });
 

@@ -5,7 +5,11 @@ import type { PlaceOrderInput } from './order.schema.js';
 
 type OrderingSettings = Pick<
   StoreSettings,
-  'isAcceptingOrders' | 'pausedMessage' | 'acceptsCashOnDelivery' | 'minimumOrderAmount'
+  | 'isAcceptingOrders'
+  | 'pausedMessage'
+  | 'acceptsCashOnDelivery'
+  | 'acceptsCardPayment'
+  | 'minimumOrderAmount'
 >;
 
 export const DEFAULT_PAUSED_MESSAGE =
@@ -23,6 +27,12 @@ export function assertCanOrder(
   if (paymentMethod === 'cod' && !settings.acceptsCashOnDelivery) {
     throw conflict(
       'Cash on delivery is not available. Please pay by card.',
+      'PAYMENT_METHOD_UNAVAILABLE',
+    );
+  }
+  if (paymentMethod !== 'cod' && !settings.acceptsCardPayment) {
+    throw conflict(
+      'Card payment is not available. Please pay on delivery.',
       'PAYMENT_METHOD_UNAVAILABLE',
     );
   }

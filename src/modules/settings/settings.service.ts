@@ -1,3 +1,4 @@
+import { AppError } from '../../shared/errors/app-error.js';
 import { SETTINGS_ID, SettingsModel, type SettingsDocument } from './settings.model.js';
 import type { UpdateSettingsInput } from './settings.schema.js';
 
@@ -17,6 +18,13 @@ export async function getSettings(): Promise<SettingsDocument> {
 export async function updateSettings(input: UpdateSettingsInput): Promise<SettingsDocument> {
   const settings = await getSettings();
   settings.set(input);
+  if (!settings.acceptsCashOnDelivery && !settings.acceptsCardPayment) {
+    throw new AppError(
+      422,
+      'NO_PAYMENT_METHOD',
+      'Keep at least one way to pay, or pause orders instead.',
+    );
+  }
   return settings.save();
 }
 
@@ -37,6 +45,7 @@ export function toPublicSettings(settings: SettingsDocument) {
     deliveryAreas: [...settings.deliveryAreas],
     deliveryNote: settings.deliveryNote,
     acceptsCashOnDelivery: settings.acceptsCashOnDelivery,
+    acceptsCardPayment: settings.acceptsCardPayment,
     isAcceptingOrders: settings.isAcceptingOrders,
     pausedMessage: settings.pausedMessage,
     minimumOrderAmount: settings.minimumOrderAmount,

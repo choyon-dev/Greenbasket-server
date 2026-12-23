@@ -23,6 +23,8 @@ export interface StoreSettings {
   deliveryNote: string | null;
   /** Off leaves only online payment, when a payment service is connected. */
   acceptsCashOnDelivery: boolean;
+  /** Card payment is offered only while this is on and Stripe is connected. */
+  acceptsCardPayment: boolean;
   /** Off pauses new orders, such as on a holiday. Browsing stays open. */
   isAcceptingOrders: boolean;
   /** Shown to visitors while orders are paused. */
@@ -57,6 +59,7 @@ const settingsSchema = new Schema<StoreSettings>(
     deliveryAreas: { type: [String], default: [] },
     deliveryNote: { type: String, default: null },
     acceptsCashOnDelivery: { type: Boolean, default: true },
+    acceptsCardPayment: { type: Boolean, default: true },
     isAcceptingOrders: { type: Boolean, default: true },
     pausedMessage: { type: String, default: null },
     minimumOrderAmount: { type: Number, default: null, min: 0 },
