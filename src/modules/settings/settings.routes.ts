@@ -4,6 +4,10 @@ import { sendData } from '../../shared/http/responses.js';
 import { noteActivity } from '../activity/activity.service.js';
 import { asTaka, asText, asYesNo, describeChanges } from '../activity/describe-changes.js';
 import { getCurrentUser } from '../auth/authenticate.js';
+import {
+  getAssistantSettings,
+  toPublicAssistantSettings,
+} from '../assistant/assistant-settings.service.js';
 import { hasPublicPosts } from '../content/content-page.service.js';
 import type { Services } from '../integrations/services.js';
 import { updateSettingsSchema } from './settings.schema.js';
@@ -26,7 +30,7 @@ export function createSettingsRouter({
   const router = Router();
 
   router.get('/', async (_req, res) => {
-    const [settings, gateway, assistant, hasPosts, hasGoogle, emailSender, imageStorage] =
+    const [settings, gateway, assistant, hasPosts, hasGoogle, emailSender, imageStorage, chat] =
       await Promise.all([
         getSettings(),
         services.getPaymentGateway(),
@@ -35,13 +39,15 @@ export function createSettingsRouter({
         isGoogleSignInEnabled(),
         services.getEmailSender(),
         services.getImageStorage(),
+        getAssistantSettings(),
       ]);
     sendData(res, {
       ...toPublicSettings(settings),
       // Optional features that the client must hide when they are not configured or empty.
       isGoogleSignInEnabled: hasGoogle,
       isOnlinePaymentEnabled: gateway !== null && settings.acceptsCardPayment,
-      isAssistantEnabled: assistant !== null,
+      isAssistantEnabled: assistant !== null && chat.isEnabled,
+      assistant: toPublicAssistantSettings(chat),
       hasBlog: hasPosts,
       // Sign-ups need a confirmation email, so the form shows only while emails can be sent.
       hasNewsletter: emailSender !== null,

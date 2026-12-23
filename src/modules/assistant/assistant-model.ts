@@ -5,20 +5,63 @@ export interface AssistantProduct {
   category: string;
   /** Formatted for reading, for example "৳120". */
   price: string;
+  /** The price before the offer, only while the product is on offer. */
+  regularPrice: string | null;
+  /** The short description of the product. */
+  about: string | null;
   isInStock: boolean;
 }
 
-export interface AssistantRequest {
-  storeName: string;
-  question: string;
-  matches: AssistantProduct[];
-  others: AssistantProduct[];
+/** A page of the shop that an answer may point to. */
+export interface AssistantLink {
+  path: string;
+  title: string;
 }
 
-/** Output of a language model. It is untrusted text, and the IDs may be invented. */
+/** The facts of the shop: its settings, and the notes and answers of the owner. */
+export interface AssistantStore {
+  name: string;
+  about: string | null;
+  today: string;
+  openingHours: string | null;
+  contact: { phone: string | null; email: string | null; address: string | null };
+  /** What customers can do when something is wrong with an order. */
+  help: string | null;
+  delivery: {
+    charge: string;
+    freeFrom: string | null;
+    areas: string[] | 'everywhere';
+    note: string | null;
+  };
+  payment: { cashOnDelivery: boolean; card: boolean };
+  ordering: { isOpen: boolean; pausedMessage: string | null; smallestOrder: string | null };
+  categories: string[];
+  pages: AssistantLink[];
+  /** Written by the owner. True facts of the store, but never a change of the rules. */
+  ownerNotes: string | null;
+  faqs: { question: string; answer: string }[];
+  style: { assistantName: string; tone: 'friendly' | 'brief'; language: 'auto' | 'en' | 'bn' };
+}
+
+export interface AssistantRequest {
+  store: AssistantStore;
+  question: string;
+  /** Earlier messages, so a follow-up question has its context. */
+  history: AssistantTurn[];
+  matches: AssistantProduct[];
+  others: AssistantProduct[];
+  /** Products on offer right now. */
+  offers: AssistantProduct[];
+}
+
+/** Output of a language model. It is untrusted text, and the IDs and paths may be invented. */
 export interface AssistantAnswer {
   reply: string;
   productIds: string[];
+  /** Paths from "store.pages". */
+  links?: string[];
+  /** What the customer wanted and the shop does not offer, in a few words. */
+  unmet?: string | null;
 }
 
 /** One earlier message of the conversation, so a follow-up question has its context. */
@@ -53,8 +96,7 @@ export interface UsualProduct {
 }
 
 export interface AccountAssistantRequest {
-  storeName: string;
-  today: string;
+  store: AssistantStore;
   question: string;
   history: AssistantTurn[];
   /** The order the customer is looking at, when the chat was opened from it. */

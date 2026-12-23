@@ -23,6 +23,7 @@ export const ACTIVITY_TITLES = {
   'coupon.updated': 'Changed coupon',
   'coupon.deleted': 'Deleted coupon',
   'settings.updated': 'Changed store settings',
+  'assistant.updated': 'Changed the shopping assistant',
   'customer.activated': 'Activated customer',
   'customer.deactivated': 'Deactivated customer',
   'orders.exported': 'Exported orders',

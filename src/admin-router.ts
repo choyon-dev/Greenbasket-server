@@ -18,6 +18,7 @@ import { createAdminOrdersRouter } from './modules/orders/order-admin.routes.js'
 import { createAdminPaymentsRouter } from './modules/payments/payment-admin.routes.js';
 import { createAdminProductsRouter } from './modules/products/product-admin.routes.js';
 import { createAdminSettingsRouter } from './modules/settings/settings.routes.js';
+import { createAdminAssistantRouter } from './modules/assistant/assistant-admin.routes.js';
 import { createAdminStaffRouter } from './modules/staff/staff.routes.js';
 import type { StaffInvitationService } from './modules/staff/staff-invitation.service.js';
 import { checkAdminAccess } from './modules/staff/admin-access.js';
@@ -65,6 +66,7 @@ export function createAdminRouter({
   router.use('/products', createAdminProductsRouter(logger), createAdminInventoryRouter());
   router.use('/reviews', createAdminReviewsRouter(logger));
   router.use('/settings', createAdminSettingsRouter(services, logger));
+  router.use('/assistant', createAdminAssistantRouter(services, logger));
   router.use('/staff', createAdminStaffRouter(invitations, identityProvider));
   router.use('/uploads', createUploadsRouter(services));
 

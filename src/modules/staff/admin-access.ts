@@ -74,6 +74,12 @@ export const ADMIN_ACCESS: readonly (readonly [Method, path: string, Permission]
 
   ['GET', '/settings', 'settings.edit'],
   ['PATCH', '/settings', 'settings.edit'],
+  ['GET', '/assistant', 'settings.edit'],
+  ['PATCH', '/assistant', 'settings.edit'],
+  ['POST', '/assistant/try', 'settings.edit'],
+  ['GET', '/assistant/questions', 'settings.edit'],
+  ['DELETE', '/assistant/questions', 'settings.edit'],
+  ['DELETE', '/assistant/questions/:id', 'settings.edit'],
 
   ['GET', '/integrations', 'integrations.edit'],
   ['GET', '/integrations/history', 'integrations.edit'],

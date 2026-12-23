@@ -9,7 +9,6 @@ import type { PaymentMethod, PaymentStatus } from '../payments/payment.model.js'
 import { toPublicProduct } from '../products/product.mapper.js';
 import type { ProductDocument } from '../products/product.model.js';
 import { ReviewModel } from '../reviews/review.model.js';
-import { getStoreName } from '../settings/settings.service.js';
 import { resolveActions, type ResolvedAction } from './account-actions.js';
 import { callModel, loadCatalogue, toAssistantProduct } from './assistant.service.js';
 import type {
@@ -19,7 +18,9 @@ import type {
   AssistantTurn,
 } from './assistant-model.js';
 import { selectProducts } from './product-finder.js';
+import { noteUnmetRequest } from './asked-question.service.js';
 import { redactPersonalData } from './redact.js';
+import { pickLinks, type StoreContext } from './store-context.js';
 import { findUsualPurchases } from './usual-products.js';
 
 /** Enough history to see habits and answer about recent orders, and little enough to stay small. */
@@ -98,11 +99,11 @@ export async function answerAccountQuestion(
   logger: Logger,
   customerId: Types.ObjectId,
   { message, history, orderNumber }: AccountQuestion,
+  context: StoreContext,
 ) {
   const now = new Date();
-  const [catalogue, storeName, orders, reviews] = await Promise.all([
+  const [catalogue, orders, reviews] = await Promise.all([
     loadCatalogue(),
-    getStoreName(),
     OrderModel.find({ customerId }).sort({ createdAt: -1 }).limit(MAX_ORDERS),
     ReviewModel.find({ customerId }, { productId: 1 }),
   ]);
@@ -154,8 +155,7 @@ export async function answerAccountQuestion(
 
   const answer = await callModel(logger, () =>
     model.helpWithAccount({
-      storeName,
-      today: toDhakaDay(now),
+      store: context.store,
       question: redactPersonalData(message),
       history: history.map(({ from, text }) => ({ from, text: redactPersonalData(text) })),
       currentOrderNumber: currentOrder?.orderNumber ?? null,
@@ -186,10 +186,13 @@ export async function answerAccountQuestion(
     reviewable: new Set(productsToReview.map(({ productId }) => productId)),
   });
 
+  await noteUnmetRequest(answer.unmet ?? null, logger);
+
   const cardIds = [...new Set(answer.productIds)]
     .filter((id) => offered.has(id))
     .slice(0, MAX_CARDS);
   return {
+    links: pickLinks(answer.links ?? [], context.links),
     reply: answer.reply,
     products: cardIds.flatMap((id) => {
       const product = offered.get(id);

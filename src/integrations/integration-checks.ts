@@ -7,6 +7,7 @@ import {
 } from '../modules/assistant/assistant-model.js';
 import type { IntegrationChecks } from '../modules/integrations/integration-check.js';
 
+import { SAMPLE_STORE } from '../modules/assistant/sample-store.js';
 import { createOpenRouterAssistantModel } from './openrouter/openrouter-assistant-model.js';
 import { listOpenRouterModels } from './openrouter/openrouter-models.js';
 
@@ -39,10 +40,12 @@ const brevoSendersSchema = z.object({
 });
 
 const TEST_QUESTION: AssistantRequest = {
-  storeName: 'Test',
+  store: SAMPLE_STORE,
   question: 'Say hello in one word.',
+  history: [],
   matches: [],
   others: [],
+  offers: [],
 };
 
 async function getJson(

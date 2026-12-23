@@ -6,18 +6,22 @@ import { findVisibleProducts, getVisibleProductFilter } from '../products/catalo
 import { getCurrentPrice } from '../products/current-price.js';
 import { toPublicProduct } from '../products/product.mapper.js';
 import { ProductModel, type ProductDocument } from '../products/product.model.js';
-import { getStoreName } from '../settings/settings.service.js';
 import {
   AssistantQuotaError,
   type AssistantModel,
   type AssistantProduct,
+  type AssistantTurn,
 } from './assistant-model.js';
+import { noteUnmetRequest } from './asked-question.service.js';
 import { selectProducts, type SearchableProduct } from './product-finder.js';
 import { redactPersonalData } from './redact.js';
+import { pickLinks, type StoreContext } from './store-context.js';
 
 /** One store has a small catalogue, so it is searched in memory. The limit bounds the work. */
 const MAX_CATALOGUE_SIZE = 2000;
 const MAX_CARDS = 8;
+const MAX_OFFERS = 12;
+const MAX_ABOUT_LENGTH = 160;
 
 /** Turns failures of the model into answers that the customer understands. */
 export async function callModel<Answer>(
@@ -49,12 +53,15 @@ export function toAssistantProduct(
   categoryName: string,
   now: Date,
 ): AssistantProduct {
+  const price = getCurrentPrice(product, now);
   return {
     id: product.id,
     name: product.name,
     unit: product.unit,
     category: categoryName,
-    price: formatTaka(getCurrentPrice(product, now)),
+    price: formatTaka(price),
+    regularPrice: price < product.regularPrice ? formatTaka(product.regularPrice) : null,
+    about: product.shortDescription?.slice(0, MAX_ABOUT_LENGTH) ?? null,
     isInStock: product.stock > 0,
   };
 }
@@ -86,34 +93,61 @@ export async function loadCatalogue() {
   };
 }
 
-export async function answerQuestion(model: AssistantModel, logger: Logger, question: string) {
-  const [{ productsById, getCategoryName, searchable }, storeName] = await Promise.all([
-    loadCatalogue(),
-    getStoreName(),
-  ]);
+export interface QuestionOptions {
+  question: string;
+  history: AssistantTurn[];
+  context: StoreContext;
+  /** False for a try in the dashboard, so that it does not count as a customer's request. */
+  isRecorded?: boolean;
+}
+
+/** Products on offer that are in stock, so the assistant can name today's deals. */
+function findOffers(products: ProductDocument[], now: Date): ProductDocument[] {
+  return products
+    .filter((product) => product.stock > 0 && getCurrentPrice(product, now) < product.regularPrice)
+    .slice(0, MAX_OFFERS);
+}
+
+export async function answerQuestion(
+  model: AssistantModel,
+  logger: Logger,
+  { question, history, context, isRecorded = true }: QuestionOptions,
+) {
+  const { products, productsById, getCategoryName, searchable } = await loadCatalogue();
   const { matches, others } = selectProducts(question, searchable);
 
   const now = new Date();
+  const describeDocument = (product: ProductDocument) =>
+    toAssistantProduct(product, getCategoryName(product), now);
   const describe = ({ id }: SearchableProduct): AssistantProduct[] => {
     const product = productsById.get(id);
-    return product ? [toAssistantProduct(product, getCategoryName(product), now)] : [];
+    return product ? [describeDocument(product)] : [];
   };
+  const offers = findOffers(products, now);
 
   const answer = await callModel(logger, () =>
     model.answer({
-      storeName,
+      store: context.store,
       question: redactPersonalData(question),
+      history: history.map(({ from, text }) => ({ from, text: redactPersonalData(text) })),
       matches: matches.flatMap(describe),
       others: others.flatMap(describe),
+      offers: offers.map(describeDocument),
     }),
   );
+  if (isRecorded) await noteUnmetRequest(answer.unmet ?? null, logger);
 
   // Only products that were offered to the model may become cards.
-  const offeredIds = new Set([...matches, ...others].map(({ id }) => id));
+  const offeredIds = new Set([...matches, ...others, ...offers].map(({ id }) => id));
   const cardIds = [...new Set(answer.productIds)]
     .filter((id) => offeredIds.has(id))
     .slice(0, MAX_CARDS);
   const cards = await findVisibleProducts(cardIds);
 
-  return { reply: answer.reply, products: cards.map(toPublicProduct), actions: [] };
+  return {
+    reply: answer.reply,
+    products: cards.map(toPublicProduct),
+    actions: [],
+    links: pickLinks(answer.links ?? [], context.links),
+  };
 }
