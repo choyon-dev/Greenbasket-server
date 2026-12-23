@@ -12,6 +12,17 @@ import { listOpenRouterModels } from './openrouter/openrouter-models.js';
 
 const TIMEOUT_MS = 10_000;
 
+/** Brevo refuses a good key from an address that is not on its list of authorised IPs. */
+export function explainBrevoRefusal(reason = ''): string {
+  if (/IP address/i.test(reason)) {
+    return 'Brevo blocks requests from this server. Under Security, Authorised IPs at Brevo, turn off the blocking of unknown addresses.';
+  }
+  if (/key not found/i.test(reason)) {
+    return 'Brevo does not know this key. Use an API key, which starts with xkeysib-, not an SMTP key.';
+  }
+  return reason ? `Brevo does not accept this key: ${reason}` : 'Brevo does not accept this key.';
+}
+
 /** Says which of the three Cloudinary values is wrong, from the reason Cloudinary gives. */
 export function explainCloudinaryRefusal(reason = ''): string {
   if (/api_secret/i.test(reason)) return 'The API secret does not belong to this API key.';
@@ -140,7 +151,9 @@ export function createIntegrationChecks(fetchFn: typeof fetch = fetch): Integrat
       const { status, body } = await getJson(fetchFn, 'https://api.brevo.com/v3/senders', {
         'api-key': BREVO_API_KEY,
       });
-      if (isRefused(status)) return 'Brevo does not accept this key.';
+      if (isRefused(status)) {
+        return explainBrevoRefusal(z.object({ message: z.string() }).safeParse(body).data?.message);
+      }
       if (status !== 200) throw new Error(`HTTP ${status}`);
 
       const { senders } = brevoSendersSchema.parse(body);
