@@ -41,17 +41,18 @@ To try the whole shop without any account, clone the client next to this reposit
 
 ## Commands
 
-| Command                  | Purpose                                                                   |
-| ------------------------ | ------------------------------------------------------------------------- |
-| `npm run dev`            | Start with automatic reload                                               |
-| `npm run check`          | Format check, lint, types, tests and build. Run before each commit        |
-| `npm test`               | Unit and API tests. They need no accounts                                 |
-| `npm run build`          | Production build                                                          |
-| `npm start`              | Run the build                                                             |
-| `npm run seed:admin`     | Create the owner account                                                  |
-| `npm run seed:catalogue` | Add the demo products. Refuses production unless asked                    |
-| `npm run seed:content`   | Add the full demo content and keep edits. Refuses production unless asked |
-| `npm run e2e:server`     | The temporary API that the client's browser tests and demo start          |
+| Command                      | Purpose                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------- |
+| `npm run dev`                | Start with automatic reload                                               |
+| `npm run check`              | Format check, lint, types, tests and build. Run before each commit        |
+| `npm test`                   | Unit and API tests. They need no accounts                                 |
+| `npm run build`              | Production build                                                          |
+| `npm start`                  | Run the build                                                             |
+| `npm run seed:admin`         | Create the owner account                                                  |
+| `npm run seed:demo-accounts` | Create the owner and customer accounts for the evaluation                 |
+| `npm run seed:catalogue`     | Add the demo products. Refuses production unless asked                    |
+| `npm run seed:content`       | Add the full demo content and keep edits. Refuses production unless asked |
+| `npm run e2e:server`         | The temporary API that the client's browser tests and demo start          |
 
 ## Environment variables
 
@@ -63,7 +64,14 @@ There is no sign-up for staff. Run `npm run seed:admin` with `ADMIN_NAME`, `ADMI
 
 ## Demo access
 
-The evaluation accounts, one owner and one customer, are sent privately with the submission and are never committed.
+| Account  | Email                                   | Password           | Can do                                             |
+| -------- | --------------------------------------- | ------------------ | -------------------------------------------------- |
+| Owner    | `owner.demo@greenbasket.example.com`    | `GreenOwner2026`   | The whole dashboard at `/admin`, settings included |
+| Customer | `customer.demo@greenbasket.example.com` | `GreenShopper2026` | Shop, check out, follow orders, the account page   |
+
+These accounts exist only for the evaluation. Sign in at the live site's Sign in page. Pay by card with the Stripe test card below, or choose cash on delivery.
+
+`npm run seed:demo-accounts` creates them, or resets their passwords, from the `DEMO_` variables.
 
 ## Payment in test mode
 
