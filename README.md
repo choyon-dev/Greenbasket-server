@@ -2,11 +2,11 @@
 
 The server of GreenBasket, a single-vendor online grocery store for Bangladesh. Customers browse aisles, ask a shopping assistant, order with cash on delivery or a card, and follow every step of their order. One store runs everything from a dashboard, with staff accounts for the team. Prices are in BDT (৳).
 
-|                   |                                                                        |
-| ----------------- | ---------------------------------------------------------------------- |
-| Live website      | Added after deployment                                                 |
-| API               | Added after deployment                                                 |
-| Client repository | [Greenbasket-Client](https://github.com/choyon-dev/Greenbasket-Client) |
+|                   |                                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------- |
+| Live website      | [greenbasket-client-ten.vercel.app](https://greenbasket-client-ten.vercel.app)                             |
+| API               | [greenbasket-server-briv.onrender.com/api/health](https://greenbasket-server-briv.onrender.com/api/health) |
+| Client repository | [Greenbasket-Client](https://github.com/choyon-dev/Greenbasket-Client)                                     |
 
 This repository also holds the project documents in [docs/](docs/README.md): the assignment, requirements checklist, decisions, architecture, database, API, business rules, design system, test plan and deployment.
 
@@ -16,7 +16,7 @@ This repository also holds the project documents in [docs/](docs/README.md): the
 - **Cart and checkout:** carts for guests and customers, merged at sign-in. Prices, delivery and totals are always calculated here. A coupon, a quote that detects price changes, and an idempotency key so repeated taps place one order.
 - **Payments:** cash on delivery, or Stripe in test mode. Only Stripe's webhook and the server's own check decide whether an order is paid. Refunds from the dashboard.
 - **Orders:** status steps with history, cancellation rules, receipts, notes and CSV export. Stock changes only through recorded adjustments.
-- **Shopping assistant:** finds relevant products in MongoDB, removes personal data from the question, asks the model through OpenRouter, and keeps only product IDs that really exist. Rate limited, with quota and timeout handling. For signed-in customers it also uses their orders, without anything that identifies them, and may only propose actions from a fixed list, which the server checks against this customer's orders and the shop's stock before the customer confirms them.
+- **Shopping assistant:** finds relevant products in MongoDB, removes personal data from the question, asks the model through OpenRouter, and keeps only product IDs that really exist. Rate limited, with quota and timeout handling. For signed-in customers it also uses their orders, without anything that identifies them, and may only propose actions from a fixed list, which the server checks against this customer's orders and the shop's stock before the customer confirms them. It also knows the store's delivery, payment, hours, pages and offers, follows the owner's notes and answers from the dashboard, links to pages of the shop, and counts what customers asked for that the shop does not sell.
 - **Content:** home page sections, pages, a blog with scheduled posts, and reviews from customers who received the product.
 - **Accounts:** Better Auth with email and Google, password reset, staff invitations and four kinds of staff (owner, store manager, content manager, order staff), each with its own permissions, plus an activity log.
 - **Integrations:** the keys for Stripe, OpenRouter, Cloudinary and Brevo are entered and tested in the dashboard and stored encrypted with `SETTINGS_ENCRYPTION_KEY`.
@@ -60,6 +60,10 @@ The names and their purpose are in [.env.example](.env.example). Never commit re
 ## Owner account
 
 There is no sign-up for staff. Run `npm run seed:admin` with `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` set, then remove the password from `.env`. The owner invites the rest of the team from the dashboard.
+
+## Demo access
+
+The evaluation accounts, one owner and one customer, are sent privately with the submission and are never committed.
 
 ## Payment in test mode
 
