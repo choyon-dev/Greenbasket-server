@@ -8,6 +8,7 @@ import {
 import type { IntegrationChecks } from '../modules/integrations/integration-check.js';
 
 import { SAMPLE_STORE } from '../modules/assistant/sample-store.js';
+import { listClaudeModels } from './anthropic/claude-models.js';
 import { createOpenRouterAssistantModel } from './openrouter/openrouter-assistant-model.js';
 import { listOpenRouterModels } from './openrouter/openrouter-models.js';
 
@@ -99,6 +100,17 @@ export function createIntegrationChecks(fetchFn: typeof fetch = fetch): Integrat
         if (error instanceof AssistantQuotaError) return null;
         return 'The key works, but the chosen models did not answer. Choose another model, or check the privacy settings at OpenRouter, which can block free models.';
       }
+    },
+
+    /** Free: it reads the model list only. The Try it box of the assistant asks a real question. */
+    async anthropic(config) {
+      const models = await listClaudeModels(config.ANTHROPIC_API_KEY, fetchFn);
+      if (!models) return 'Anthropic does not accept this key.';
+
+      const known = new Set(models.map(({ id }) => id));
+      const unknown = config.ANTHROPIC_MODELS.filter((model) => !known.has(model));
+      if (unknown.length > 0) return `These models are not available: ${unknown.join(', ')}.`;
+      return null;
     },
 
     async cloudinary(config) {

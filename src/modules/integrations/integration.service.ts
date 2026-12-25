@@ -13,7 +13,7 @@ import { AppError, conflict } from '../../shared/errors/app-error.js';
 import { getSkip, type Page, type PageRequest } from '../../shared/http/pagination.js';
 import { PaymentModel } from '../payments/payment.model.js';
 import { UserModel } from '../users/user.model.js';
-import type { ListModels, SelectableModel } from './assistant-model-catalogue.js';
+import type { ListModels, ModelProvider, SelectableModel } from './assistant-model-catalogue.js';
 import type { IntegrationChecks } from './integration-check.js';
 import { INTEGRATIONS } from './integration-fields.js';
 import type { IntegrationStore } from './integration-store.js';
@@ -41,6 +41,12 @@ function countOpenPayments(): Promise<number> {
     provider: 'stripe',
     $or: [{ status: 'pending' }, { status: 'paid', refundStatus: 'required' }],
   });
+}
+
+async function getSavedKey(store: IntegrationStore, provider: ModelProvider) {
+  if (provider === 'anthropic')
+    return (await store.getConfig('anthropic'))?.config.ANTHROPIC_API_KEY;
+  return (await store.getConfig('openrouter'))?.config.OPENROUTER_API_KEY;
 }
 
 interface IntegrationServiceOptions {
@@ -116,24 +122,21 @@ export class IntegrationService {
   }
 
   /** Uses a key that was just entered, or else the saved one. */
-  async listAssistantModels(enteredKey: string | undefined) {
+  async listAssistantModels(provider: ModelProvider, enteredKey: string | undefined) {
     const { store, listModels, logger } = this.options;
-    const apiKey = enteredKey ?? (await store.getConfig('openrouter'))?.config.OPENROUTER_API_KEY;
+    const { title } = INTEGRATIONS[provider];
+    const apiKey = enteredKey ?? (await getSavedKey(store, provider));
     if (!apiKey) throw conflict('Enter the API key first.', 'INTEGRATION_OFF');
 
     let models: SelectableModel[] | null;
     try {
-      models = await listModels(apiKey);
+      models = await listModels(apiKey, provider);
     } catch (error) {
-      logger.error({ err: error }, 'Models could not be loaded');
-      throw unreachable(INTEGRATIONS.openrouter.title);
+      logger.error({ err: error, provider }, 'Models could not be loaded');
+      throw unreachable(title);
     }
     if (!models) {
-      throw new AppError(
-        400,
-        'INTEGRATION_REJECTED',
-        `${INTEGRATIONS.openrouter.title} does not accept this key.`,
-      );
+      throw new AppError(400, 'INTEGRATION_REJECTED', `${title} does not accept this key.`);
     }
     return { models, maxModels: MAX_ASSISTANT_MODELS };
   }

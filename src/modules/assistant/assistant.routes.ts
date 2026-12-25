@@ -7,6 +7,7 @@ import { getCurrentUser, requireRole } from '../auth/authenticate.js';
 import { requireService, type Services } from '../integrations/services.js';
 import { answerAccountQuestion } from './account-assistant.service.js';
 import { answerQuestion } from './assistant.service.js';
+import { loadAssistantModel } from './assistant-model-choice.js';
 import { getAssistantSettings } from './assistant-settings.service.js';
 import { loadStoreContext } from './store-context.js';
 
@@ -45,11 +46,9 @@ export function createAssistantRouter({
 }: AssistantRouterOptions): Router {
   const router = Router();
   const getModel = async () => {
-    const [model, settings] = await Promise.all([
-      services.getAssistantModel(),
-      getAssistantSettings(),
-    ]);
-    return requireService(settings.isEnabled ? model : null, 'The assistant is not available.');
+    const settings = await getAssistantSettings();
+    const model = settings.isEnabled ? await loadAssistantModel(services, settings, logger) : null;
+    return requireService(model, 'The assistant is not available.');
   };
 
   router.post('/chat', createRateLimiter({ windowMinutes: 10, limit: 15 }), async (req, res) => {

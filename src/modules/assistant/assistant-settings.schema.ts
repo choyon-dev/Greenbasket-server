@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { ASSISTANT_LANGUAGES, ASSISTANT_TONES } from './assistant-settings.model.js';
+import {
+  ASSISTANT_LANGUAGES,
+  ASSISTANT_PROVIDERS,
+  ASSISTANT_TONES,
+} from './assistant-settings.model.js';
 
 export const MAX_FAQS = 20;
 
@@ -26,6 +30,8 @@ export const assistantSettingsInputSchema = z.strictObject({
     .max(MAX_FAQS),
   tone: z.enum(ASSISTANT_TONES),
   language: z.enum(ASSISTANT_LANGUAGES),
+  provider: z.enum(ASSISTANT_PROVIDERS),
+  usesFallback: z.boolean(),
 });
 
 export type AssistantSettingsInput = z.infer<typeof assistantSettingsInputSchema>;

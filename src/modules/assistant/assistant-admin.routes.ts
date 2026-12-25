@@ -11,6 +11,7 @@ import { requireService, type Services } from '../integrations/services.js';
 import { AskedQuestionModel } from './asked-question.model.js';
 import { listAskedQuestions, toAskedQuestion } from './asked-question.service.js';
 import { answerQuestion } from './assistant.service.js';
+import { describeConnections, loadAssistantModel } from './assistant-model-choice.js';
 import { chatSchema } from './assistant.routes.js';
 import {
   assistantSettingsInputSchema,
@@ -40,11 +41,11 @@ export function createAdminAssistantRouter(services: Services, logger: Logger): 
   const router = Router();
 
   router.get('/', async (_req, res) => {
-    const [settings, model] = await Promise.all([
+    const [settings, models] = await Promise.all([
       getAssistantSettings(),
-      services.getAssistantModel(),
+      services.getAssistantModels(),
     ]);
-    sendData(res, { ...toAdminAssistantSettings(settings), isModelConnected: model !== null });
+    sendData(res, { ...toAdminAssistantSettings(settings), ...describeConnections(models) });
   });
 
   router.patch('/', async (req, res) => {
@@ -60,16 +61,16 @@ export function createAdminAssistantRouter(services: Services, logger: Logger): 
       },
       logger,
     );
-    const model = await services.getAssistantModel();
-    sendData(res, { ...after, isModelConnected: model !== null });
+    sendData(res, { ...after, ...describeConnections(await services.getAssistantModels()) });
   });
 
   // Each try is a paid request to the model.
   router.post('/try', createRateLimiter({ windowMinutes: 10, limit: 20 }), async (req, res) => {
     const { message, history, settings } = trySchema.parse(req.body);
+    // The try uses the provider of the form, so the owner can compare before saving.
     const model = requireService(
-      await services.getAssistantModel(),
-      'Connect OpenRouter under Integrations first.',
+      await loadAssistantModel(services, settings, logger),
+      'Connect Claude or OpenRouter under Integrations first.',
     );
     const context = await loadStoreContext({ services, isCustomer: false, draft: settings });
     sendData(

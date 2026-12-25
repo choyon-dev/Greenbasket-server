@@ -4,6 +4,7 @@ import type { IntegrationStore } from '../modules/integrations/integration-store
 import type { Services } from '../modules/integrations/services.js';
 import { createBrevoEmailSender } from './brevo/brevo-email-sender.js';
 import { createCloudinaryImageStorage } from './cloudinary/cloudinary-image-storage.js';
+import { createClaudeAssistantModel } from './anthropic/claude-assistant-model.js';
 import { createOpenRouterAssistantModel } from './openrouter/openrouter-assistant-model.js';
 import { createStripeGateway } from './stripe/stripe-gateway.js';
 
@@ -38,13 +39,18 @@ export function createLiveServices({
   fallbackEmailSender,
 }: LiveServicesOptions): Services {
   const getBrevo = createCache(store, 'brevo', (config) => createBrevoEmailSender(config));
+  const getOpenRouter = createCache(store, 'openrouter', (config) =>
+    createOpenRouterAssistantModel(config),
+  );
+  const getClaude = createCache(store, 'anthropic', (config) => createClaudeAssistantModel(config));
   return {
     getPaymentGateway: createCache(store, 'stripe', (config) =>
       createStripeGateway(config, clientUrl),
     ),
-    getAssistantModel: createCache(store, 'openrouter', (config) =>
-      createOpenRouterAssistantModel(config),
-    ),
+    getAssistantModels: async () => {
+      const [openrouter, anthropic] = await Promise.all([getOpenRouter(), getClaude()]);
+      return { openrouter, anthropic };
+    },
     getImageStorage: createCache(store, 'cloudinary', (config) =>
       createCloudinaryImageStorage(config),
     ),

@@ -36,6 +36,8 @@ export function toAdminAssistantSettings(settings: AssistantSettingsDocument) {
     faqs: settings.faqs.map(({ question, answer }) => ({ question, answer })),
     tone: settings.tone,
     language: settings.language,
+    provider: settings.provider,
+    usesFallback: settings.usesFallback,
   };
 }
 

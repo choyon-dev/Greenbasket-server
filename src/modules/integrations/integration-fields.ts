@@ -10,6 +10,8 @@ interface IntegrationField {
    */
   kind: 'text' | 'secret' | 'models';
   isRequired: boolean;
+  /** Suggested in the form while nothing is saved. */
+  defaultValue?: string;
 }
 
 interface IntegrationDescription {
@@ -61,6 +63,28 @@ export const INTEGRATIONS: Record<IntegrationName, IntegrationDescription> = {
         hint: 'The first one answers. The others are used when it fails.',
         kind: 'models',
         isRequired: true,
+      },
+    ],
+  },
+  anthropic: {
+    title: 'Claude',
+    purpose: 'The shopping assistant, with the Claude models of Anthropic.',
+    helpUrl: 'https://platform.claude.com/settings/keys',
+    fields: [
+      {
+        name: 'ANTHROPIC_API_KEY',
+        label: 'API key',
+        hint: 'From the Claude Console. It starts with sk-ant-. Set a spending limit there.',
+        kind: 'secret',
+        isRequired: true,
+      },
+      {
+        name: 'ANTHROPIC_MODELS',
+        label: 'Models',
+        hint: 'The first one answers. The others are used when it fails.',
+        kind: 'models',
+        isRequired: true,
+        defaultValue: 'claude-haiku-5-5',
       },
     ],
   },

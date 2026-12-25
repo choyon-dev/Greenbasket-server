@@ -83,7 +83,7 @@ export const ADMIN_ACCESS: readonly (readonly [Method, path: string, Permission]
 
   ['GET', '/integrations', 'integrations.edit'],
   ['GET', '/integrations/history', 'integrations.edit'],
-  ['POST', '/integrations/openrouter/models', 'integrations.edit'],
+  ['POST', '/integrations/:provider/models', 'integrations.edit'],
   ['PUT', '/integrations/:name', 'integrations.edit'],
   ['DELETE', '/integrations/:name', 'integrations.edit'],
   ['POST', '/integrations/:name/test', 'integrations.edit'],

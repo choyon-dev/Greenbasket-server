@@ -9,9 +9,11 @@ import { noteActivity } from '../activity/activity.service.js';
 import { getCurrentUser } from '../auth/authenticate.js';
 import { confirmPassword } from '../auth/confirm-password.js';
 import type { IdentityProvider } from '../auth/identity-provider.js';
+import { MODEL_PROVIDERS } from './assistant-model-catalogue.js';
 import type { IntegrationService } from './integration.service.js';
 
 const paramsSchema = z.object({ name: z.enum(INTEGRATION_NAMES) });
+const providerSchema = z.object({ provider: z.enum(MODEL_PROVIDERS) });
 const historyQuerySchema = z.object(paginationFields);
 
 const confirmationSchema = {
@@ -45,9 +47,10 @@ export function createAdminIntegrationsRouter(
     sendPage(res, query, await integrations.listChanges(query));
   });
 
-  router.post('/openrouter/models', limitChanges, async (req, res) => {
+  router.post('/:provider/models', limitChanges, async (req, res) => {
+    const { provider } = providerSchema.parse(req.params);
     const { apiKey } = modelsSchema.parse(req.body);
-    sendData(res, await integrations.listAssistantModels(apiKey));
+    sendData(res, await integrations.listAssistantModels(provider, apiKey));
   });
 
   router.put('/:name', limitChanges, async (req, res) => {

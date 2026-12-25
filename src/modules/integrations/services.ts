@@ -1,5 +1,5 @@
 import { AppError } from '../../shared/errors/app-error.js';
-import type { AssistantModel } from '../assistant/assistant-model.js';
+import type { AssistantModels } from '../assistant/assistant-model-choice.js';
 import type { EmailSender } from '../email/email-sender.js';
 import type { PaymentGateway } from '../payments/payment-gateway.js';
 import type { ImageStorage } from '../uploads/image-storage.js';
@@ -11,7 +11,8 @@ import type { ImageStorage } from '../uploads/image-storage.js';
  */
 export interface Services {
   getPaymentGateway(): Promise<PaymentGateway | null>;
-  getAssistantModel(): Promise<AssistantModel | null>;
+  /** Every provider of the assistant. The owner chooses which one answers. */
+  getAssistantModels(): Promise<AssistantModels>;
   getImageStorage(): Promise<ImageStorage | null>;
   getEmailSender(): Promise<EmailSender | null>;
 }

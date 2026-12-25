@@ -7,6 +7,7 @@ import { createAuthentication } from './integrations/better-auth/better-auth.js'
 import { createIntegrationChecks } from './integrations/integration-checks.js';
 import { createLiveServices } from './integrations/live-services.js';
 import { createLogEmailSender } from './modules/email/log-email-sender.js';
+import { listClaudeModels } from './integrations/anthropic/claude-models.js';
 import { listOpenRouterModels } from './integrations/openrouter/openrouter-models.js';
 import { IntegrationStore } from './modules/integrations/integration-store.js';
 import { IntegrationService } from './modules/integrations/integration.service.js';
@@ -34,7 +35,8 @@ const services = createLiveServices({
 const integrations = new IntegrationService({
   store,
   checks: createIntegrationChecks(),
-  listModels: (apiKey) => listOpenRouterModels(apiKey),
+  listModels: (apiKey, provider) =>
+    provider === 'anthropic' ? listClaudeModels(apiKey) : listOpenRouterModels(apiKey),
   logger,
   clientUrl: env.CLIENT_URL,
 });

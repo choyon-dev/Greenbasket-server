@@ -3,6 +3,7 @@ import { model, Schema, type HydratedDocument } from 'mongoose';
 export const ASSISTANT_SETTINGS_ID = 'assistant';
 export const ASSISTANT_TONES = ['friendly', 'brief'] as const;
 export const ASSISTANT_LANGUAGES = ['auto', 'en', 'bn'] as const;
+export const ASSISTANT_PROVIDERS = ['openrouter', 'anthropic'] as const;
 
 export interface AssistantFaq {
   question: string;
@@ -23,6 +24,10 @@ export interface AssistantSettings {
   faqs: AssistantFaq[];
   tone: (typeof ASSISTANT_TONES)[number];
   language: (typeof ASSISTANT_LANGUAGES)[number];
+  /** Which connected provider answers first. */
+  provider: (typeof ASSISTANT_PROVIDERS)[number];
+  /** When the chosen provider fails, the other connected one answers. */
+  usesFallback: boolean;
   updatedAt: Date;
 }
 
@@ -36,6 +41,8 @@ const assistantSettingsSchema = new Schema<AssistantSettings>(
     faqs: { type: [{ _id: false, question: String, answer: String }], default: [] },
     tone: { type: String, enum: ASSISTANT_TONES, default: 'friendly' },
     language: { type: String, enum: ASSISTANT_LANGUAGES, default: 'auto' },
+    provider: { type: String, enum: ASSISTANT_PROVIDERS, default: 'openrouter' },
+    usesFallback: { type: Boolean, default: true },
   },
   { timestamps: { createdAt: false, updatedAt: true } },
 );

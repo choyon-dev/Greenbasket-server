@@ -3,6 +3,21 @@ import { z } from 'zod';
 /** One model to start with, and two for the case that it fails. */
 export const MAX_ASSISTANT_MODELS = 3;
 
+/** Model names separated by commas. The first answers; the next is used when one fails. */
+const modelListSchema = z
+  .string()
+  .transform((names) =>
+    names
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean),
+  )
+  .refine((names) => names.length > 0, 'Choose at least one model.')
+  .refine(
+    (names) => names.length <= MAX_ASSISTANT_MODELS,
+    `Choose at most ${MAX_ASSISTANT_MODELS} models.`,
+  );
+
 /**
  * The outside services that the administrator can set up in the dashboard, or that can be set in
  * the environment. The names of the fields are the names of the environment variables.
@@ -20,19 +35,13 @@ export const INTEGRATION_SCHEMAS = {
   openrouter: z.strictObject({
     OPENROUTER_API_KEY: z.string().min(1),
     /** One or more model names, separated by commas. The next one is used when one fails. */
-    OPENROUTER_MODELS: z
+    OPENROUTER_MODELS: modelListSchema,
+  }),
+  anthropic: z.strictObject({
+    ANTHROPIC_API_KEY: z
       .string()
-      .transform((names) =>
-        names
-          .split(',')
-          .map((name) => name.trim())
-          .filter(Boolean),
-      )
-      .refine((names) => names.length > 0, 'Choose at least one model.')
-      .refine(
-        (names) => names.length <= MAX_ASSISTANT_MODELS,
-        `Choose at most ${MAX_ASSISTANT_MODELS} models.`,
-      ),
+      .regex(/^sk-ant-/, 'Use an API key from the Claude Console. It starts with sk-ant-.'),
+    ANTHROPIC_MODELS: modelListSchema,
   }),
   cloudinary: z.strictObject({
     CLOUDINARY_CLOUD_NAME: z.string().min(1),
@@ -68,5 +77,6 @@ export type IntegrationConfig<Name extends IntegrationName> = z.output<
 export type GoogleConfig = IntegrationConfig<'google'>;
 export type StripeConfig = IntegrationConfig<'stripe'>;
 export type OpenRouterConfig = IntegrationConfig<'openrouter'>;
+export type AnthropicConfig = IntegrationConfig<'anthropic'>;
 export type CloudinaryConfig = IntegrationConfig<'cloudinary'>;
 export type BrevoConfig = IntegrationConfig<'brevo'>;

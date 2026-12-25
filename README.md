@@ -16,15 +16,15 @@ This repository also holds the project documents in [docs/](docs/README.md): the
 - **Cart and checkout:** carts for guests and customers, merged at sign-in. Prices, delivery and totals are always calculated here. A coupon, a quote that detects price changes, and an idempotency key so repeated taps place one order.
 - **Payments:** cash on delivery, or Stripe in test mode. Only Stripe's webhook and the server's own check decide whether an order is paid. Refunds from the dashboard.
 - **Orders:** status steps with history, cancellation rules, receipts, notes and CSV export. Stock changes only through recorded adjustments.
-- **Shopping assistant:** finds relevant products in MongoDB, removes personal data from the question, asks the model through OpenRouter, and keeps only product IDs that really exist. Rate limited, with quota and timeout handling. For signed-in customers it also uses their orders, without anything that identifies them, and may only propose actions from a fixed list, which the server checks against this customer's orders and the shop's stock before the customer confirms them. It also knows the store's delivery, payment, hours, pages and offers, follows the owner's notes and answers from the dashboard, links to pages of the shop, and counts what customers asked for that the shop does not sell.
+- **Shopping assistant:** finds relevant products in MongoDB, removes personal data from the question, asks the model through OpenRouter or Claude, whichever the owner chooses, with the other as a fallback, and keeps only product IDs that really exist. Rate limited, with quota and timeout handling. For signed-in customers it also uses their orders, without anything that identifies them, and may only propose actions from a fixed list, which the server checks against this customer's orders and the shop's stock before the customer confirms them. It also knows the store's delivery, payment, hours, pages and offers, follows the owner's notes and answers from the dashboard, links to pages of the shop, and counts what customers asked for that the shop does not sell.
 - **Content:** home page sections, pages, a blog with scheduled posts, and reviews from customers who received the product.
 - **Accounts:** Better Auth with email and Google, password reset, staff invitations and four kinds of staff (owner, store manager, content manager, order staff), each with its own permissions, plus an activity log.
-- **Integrations:** the keys for Stripe, OpenRouter, Cloudinary and Brevo are entered and tested in the dashboard and stored encrypted with `SETTINGS_ENCRYPTION_KEY`.
+- **Integrations:** the keys for Stripe, OpenRouter, Claude, Cloudinary and Brevo are entered and tested in the dashboard and stored encrypted with `SETTINGS_ENCRYPTION_KEY`.
 - **Security:** helmet, strict CORS, rate limits, Zod validation on every input, escaped search, and no secret ever sent to the client.
 
 ## Technology
 
-Node.js 22.22 or newer, Express 5, TypeScript, Mongoose and MongoDB Atlas, Zod, Better Auth, Stripe, OpenRouter, Cloudinary, Brevo and pino. Tests use Vitest, Supertest and an in-memory MongoDB.
+Node.js 22.22 or newer, Express 5, TypeScript, Mongoose and MongoDB Atlas, Zod, Better Auth, Stripe, OpenRouter, the Anthropic SDK for Claude, Cloudinary, Brevo and pino. Tests use Vitest, Supertest and an in-memory MongoDB.
 
 The assignment names SSLCommerz and Gemini. This project uses Stripe in test mode and OpenRouter instead; the reasons are in [the decisions](docs/02-decisions.md).
 
@@ -81,4 +81,4 @@ Card payments use Stripe in test mode, so no money moves. Use the card number `4
 
 The API deploys to Render with the [render.yaml](render.yaml) blueprint. The steps, the checks after deployment and the limits of the free tiers are in [deployment and submission](docs/11-deployment-and-submission.md).
 
-**Known limits of the free tiers:** the server sleeps when idle, so the first request after a pause can take about a minute. Atlas, Cloudinary, Brevo and OpenRouter have quotas.
+**Known limits of the free tiers:** the server sleeps when idle, so the first request after a pause can take about a minute. Atlas, Cloudinary, Brevo and OpenRouter have quotas, and Claude needs prepaid credit.

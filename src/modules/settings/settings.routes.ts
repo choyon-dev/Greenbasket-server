@@ -9,6 +9,7 @@ import {
   toPublicAssistantSettings,
 } from '../assistant/assistant-settings.service.js';
 import { hasPublicPosts } from '../content/content-page.service.js';
+import { describeConnections } from '../assistant/assistant-model-choice.js';
 import type { Services } from '../integrations/services.js';
 import { updateSettingsSchema } from './settings.schema.js';
 import {
@@ -34,7 +35,7 @@ export function createSettingsRouter({
       await Promise.all([
         getSettings(),
         services.getPaymentGateway(),
-        services.getAssistantModel(),
+        services.getAssistantModels(),
         hasPublicPosts(),
         isGoogleSignInEnabled(),
         services.getEmailSender(),
@@ -46,7 +47,7 @@ export function createSettingsRouter({
       // Optional features that the client must hide when they are not configured or empty.
       isGoogleSignInEnabled: hasGoogle,
       isOnlinePaymentEnabled: gateway !== null && settings.acceptsCardPayment,
-      isAssistantEnabled: assistant !== null && chat.isEnabled,
+      isAssistantEnabled: chat.isEnabled && describeConnections(assistant).isModelConnected,
       assistant: toPublicAssistantSettings(chat),
       hasBlog: hasPosts,
       // Sign-ups need a confirmation email, so the form shows only while emails can be sent.
