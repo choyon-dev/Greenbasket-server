@@ -1,5 +1,5 @@
 # Render blueprint for the API. Secrets have `sync: false`: Render asks for them when the blueprint is
-# applied, and they never live in the repository. See docs/11-deployment-and-submission.md.
+# applied, and they never live in the repository.
 services:
   - type: web
     name: greenbasket-api

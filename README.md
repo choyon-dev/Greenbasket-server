@@ -8,8 +8,6 @@ The server of GreenBasket, a single-vendor online grocery store for Bangladesh. 
 | API               | [greenbasket-server-briv.onrender.com/api/health](https://greenbasket-server-briv.onrender.com/api/health) |
 | Client repository | [Greenbasket-Client](https://github.com/choyon-dev/Greenbasket-Client)                                     |
 
-This repository also holds the project documents in [docs/](docs/README.md): the assignment, requirements checklist, decisions, architecture, database, API, business rules, design system, test scenarios and deployment.
-
 ## What the API does
 
 - **Catalogue:** products, a category tree three levels deep with category pages, search, filters, sorting and paging, all from the server.
@@ -24,13 +22,13 @@ This repository also holds the project documents in [docs/](docs/README.md): the
 
 ## Technology
 
-Node.js 22.22 or newer, Express 5, TypeScript, Mongoose and MongoDB Atlas, Zod, Better Auth, Stripe, OpenRouter, the Anthropic SDK for Claude, Cloudinary, Brevo and pino. Tests use Vitest, Supertest and an in-memory MongoDB.
+Node.js 22.22 or newer, Express 5, TypeScript, Mongoose and MongoDB Atlas, Zod, Better Auth, Stripe, OpenRouter, the Anthropic SDK for Claude, Cloudinary, Brevo and pino.
 
-The assignment names SSLCommerz and Gemini. This project uses Stripe in test mode and OpenRouter instead; the reasons are in [the decisions](docs/02-decisions.md).
+The assignment names SSLCommerz and Gemini. This project uses Stripe in test mode, which the project owner prefers; every payment rule of section 9.4 still holds, and cash on delivery is unchanged. For the AI it uses Claude, with OpenRouter as the fallback; OpenRouter can also reach Gemini models.
 
 ## Run it locally
 
-You need Node.js 22.22 or newer and a MongoDB Atlas database; see [accounts setup](docs/09-accounts-setup.md).
+You need Node.js 22.22 or newer and a MongoDB Atlas database.
 
 1. Run `npm install`.
 2. Copy `.env.example` to `.env` and fill in the required values.
@@ -75,6 +73,6 @@ Card payments use Stripe in test mode, so no money moves. Use the card number `4
 
 ## Deployment
 
-The API deploys to Render with the [render.yaml](render.yaml) blueprint. The steps, the checks after deployment and the limits of the free tiers are in [deployment and submission](docs/11-deployment-and-submission.md).
+The API deploys to Render with the [render.yaml](render.yaml) blueprint.
 
 **Known limits of the free tiers:** the server sleeps when idle, so the first request after a pause can take about a minute. Atlas, Cloudinary, Brevo and OpenRouter have quotas, and Claude needs prepaid credit.
