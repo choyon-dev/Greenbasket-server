@@ -8,7 +8,7 @@ The server of GreenBasket, a single-vendor online grocery store for Bangladesh. 
 | API               | [greenbasket-server-briv.onrender.com/api/health](https://greenbasket-server-briv.onrender.com/api/health) |
 | Client repository | [Greenbasket-Client](https://github.com/choyon-dev/Greenbasket-Client)                                     |
 
-This repository also holds the project documents in [docs/](docs/README.md): the assignment, requirements checklist, decisions, architecture, database, API, business rules, design system, test plan and deployment.
+This repository also holds the project documents in [docs/](docs/README.md): the assignment, requirements checklist, decisions, architecture, database, API, business rules, design system, test scenarios and deployment.
 
 ## What the API does
 
@@ -37,22 +37,18 @@ You need Node.js 22.22 or newer and a MongoDB Atlas database; see [accounts setu
 3. Run `npm run seed:admin` once to create the owner account, and `npm run seed:content` to add the demo products, pictures, pages and blog posts.
 4. Run `npm run dev`. The API listens on port 5000.
 
-To try the whole shop without any account, clone the client next to this repository and run `npm run demo` there. It starts this API with a temporary database and sample content.
-
 ## Commands
 
 | Command                      | Purpose                                                                   |
 | ---------------------------- | ------------------------------------------------------------------------- |
 | `npm run dev`                | Start with automatic reload                                               |
-| `npm run check`              | Format check, lint, types, tests and build. Run before each commit        |
-| `npm test`                   | Unit and API tests. They need no accounts                                 |
+| `npm run check`              | Format check, lint, types and build. Run before each commit               |
 | `npm run build`              | Production build                                                          |
 | `npm start`                  | Run the build                                                             |
 | `npm run seed:admin`         | Create the owner account                                                  |
 | `npm run seed:demo-accounts` | Create the owner and customer accounts for the evaluation                 |
 | `npm run seed:catalogue`     | Add the demo products. Refuses production unless asked                    |
 | `npm run seed:content`       | Add the full demo content and keep edits. Refuses production unless asked |
-| `npm run e2e:server`         | The temporary API that the client's browser tests and demo start          |
 
 ## Environment variables
 

@@ -3,9 +3,6 @@ node_modules/
 dist/
 *.tsbuildinfo
 
-# Tests
-coverage/
-
 # Secrets: only the example is shared
 .env
 .env.*

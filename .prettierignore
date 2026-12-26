@@ -1,5 +1,4 @@
 dist
-coverage
 package-lock.json
 
 # Project documents, added to this repository on publish. They are prose, not code.
